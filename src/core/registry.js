@@ -182,6 +182,32 @@ export const GAMES = [
       ru: 'И1: WASD + Space (бомба) + L-Shift (фокус) · И2: ←↑→↓ + Enter (бомба) + R-Shift (фокус) · Esc/P пауза.',
       en: 'P1: WASD + Space (bomb) + L-Shift (focus) · P2: Arrows + Enter (bomb) + R-Shift (focus) · Esc/P pause.'
     }
+  },
+  {
+    id: 'rhythm-duel',
+    mode: 'module',
+    entry: './games/rhythm-duel/index.js',
+    genre: 'versus',
+    players: 2,
+    accent: '#b44bff',
+    scoreMode: 'max',
+    scoreUnit: { ru: 'очк.', en: 'pts' },
+    format: {
+      ru: '2P 1 экран',
+      en: '2P local'
+    },
+    title: {
+      ru: 'Ритм-дуэль',
+      en: 'Rhythm Duel'
+    },
+    description: {
+      ru: 'Музыкальная дуэль на одном экране: 4 трека, 3 сложности, синтезированная музыка. Держите комбо, не роняйте шкалу жизни и переиграйте соперника на четыре дорожки, а в кооп-режиме вдвоём держите общий счёт.',
+      en: 'One-screen music duel: 4 tracks, 3 difficulties, synthesized music. Hold your combo, protect your life bar and outscore your rival across four lanes, or team up in co-op to chase a shared score.'
+    },
+    controls: {
+      ru: 'И1: A S D F · И2: ← ↓ ↑ → · Esc/P пауза · R рестарт.',
+      en: 'P1: A S D F · P2: ← ↓ ↑ → · Esc/P pause · R restart.'
+    }
   }
 ];
 
