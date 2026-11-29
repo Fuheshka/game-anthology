@@ -609,10 +609,16 @@ export function mount(container, api) {
 
   /* ============================== СПРАЙТЫ / ФОН ============================== */
   const sprCache = {};
+  function dotSprSize(r) {
+    const target = Math.max(16, Math.ceil((Number.isFinite(r) ? r : 4) * 4));
+    let s = 16;
+    while (s < target && s < 256) s *= 2;
+    return s;
+  }
   function dotSpr(color, r) {
-    const key = 'd' + color + r;
+    const s = dotSprSize(r);
+    const key = 'd' + color + '_' + s;
     if (sprCache[key]) return sprCache[key];
-    const s = Math.ceil(r * 4);
     const c = document.createElement('canvas');
     c.width = c.height = s;
     const g = c.getContext('2d');
@@ -791,6 +797,7 @@ export function mount(container, api) {
     texts.push({ x, y, str, color, size, t: 0, life: 1.1 });
   }
   function addShock(x, y, max, color, w = 5) {
+    if (shocks.length > 60) shocks.shift();
     shocks.push({ x, y, max, color, w, t: 0, life: 0.5 });
   }
   function burst(x, y, color, n) {
@@ -2360,6 +2367,11 @@ export function mount(container, api) {
       touchBar.removeEventListener('pointercancel', onTouchUp);
       touchBar.removeEventListener('pointerleave', onTouchUp);
       session.destroy();
+      for (const k of Object.keys(sprCache)) {
+        sprCache[k].width = 0;
+        sprCache[k].height = 0;
+        delete sprCache[k];
+      }
       if (AC && typeof AC.close === 'function') {
         AC.close().catch(() => {});
         AC = null;
