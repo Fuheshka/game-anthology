@@ -45,6 +45,8 @@ npm test
 
 В репозитории настроен workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml): при каждом пуше в ветку `main` сайт автоматически выкладывается на Pages. В настройках репозитория (`Settings -> Pages -> Source`) выберите `GitHub Actions`.
 
+Разработка идёт в ветке `dev` (или в `feat/*` от неё), `main` остаётся стабильной и защищена: изменения попадают туда только через pull request с зелёной проверкой `test`. Подробный порядок работы описан в [`CONTRIBUTING.md`](CONTRIBUTING.md#ветки-ревью-и-релиз).
+
 ## Как добавить игру
 
 Новые игры для двоих добавляются одной папкой в `games/<slug>/` и одной записью в `src/core/registry.js`. Подробная инструкция и шаблон: [`CONTRIBUTING.md`](CONTRIBUTING.md) и `games/_template/`.
