@@ -30,17 +30,19 @@ test('getGameById returns matching game or null', () => {
   assert.equal(getGameById('dont-drop')?.id, 'dont-drop');
   assert.equal(getGameById('cat-catapult')?.id, 'cat-catapult');
   assert.equal(getGameById('rope-climb')?.id, 'rope-climb');
+  assert.equal(getGameById('gravi-tether')?.id, 'gravi-tether');
   assert.equal(getGameById('nonexistent'), null);
 });
 
 test('filterGames filters by genre and query in ru/en', () => {
   const coopGames = filterGames(GAMES, { genre: 'coop', query: '', lang: 'ru' });
-  assert.ok(coopGames.length >= 3);
+  assert.ok(coopGames.length >= 4);
   assert.ok(coopGames.every((g) => g.genre === 'coop'));
 
   const byRuQuery = filterGames(GAMES, { genre: 'all', query: 'аквариум', lang: 'ru' });
-  assert.equal(byRuQuery.length, 1);
-  assert.equal(byRuQuery[0].id, 'dont-drop');
+  assert.equal(byRuQuery.length, 2);
+  assert.ok(byRuQuery.some((g) => g.id === 'dont-drop'));
+  assert.ok(byRuQuery.some((g) => g.id === 'dont-drop-expedition'));
 
   const byEnQuery = filterGames(GAMES, { genre: 'all', query: 'catapult', lang: 'en' });
   assert.equal(byEnQuery.length, 1);

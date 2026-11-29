@@ -619,6 +619,20 @@ input {
   touch-action: none;
 }
 
+/* Gravi-Tether (gravi-tether) */
+.gt-shell {
+  width: min(1140px, 100%);
+}
+
+.gt-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1140 / 570;
+  background: #13203b;
+  touch-action: none;
+}
+
 .dd-touch-bar {
   display: none;
   justify-content: space-between;

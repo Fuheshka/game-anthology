@@ -78,6 +78,58 @@ export const GAMES = [
       ru: 'И1: A/D ход, W прыжок/тяга, S якорь · И2: ←/→ ход, ↑ прыжок/тяга, ↓ якорь · C чекпоинт · R рестарт.',
       en: 'P1: A/D move, W jump/pull, S anchor · P2: ←/→ move, ↑ jump/pull, ↓ anchor · C checkpoint · R restart.'
     }
+  },
+  {
+    id: 'gravi-tether',
+    mode: 'module',
+    entry: './games/gravi-tether/index.js',
+    genre: 'coop',
+    players: 2,
+    accent: '#2dd4bf',
+    scoreMode: 'max',
+    scoreUnit: { ru: 'яд.', en: 'cores' },
+    format: {
+      ru: '3 экспедиции · 2P импульс',
+      en: '3 routes · 2P tether'
+    },
+    title: {
+      ru: 'Грави-связка',
+      en: 'Gravi-Tether'
+    },
+    description: {
+      ru: 'Горизонтальная кооп-экспедиция на энергетическом тросе через 3 маршрута (6–12 этапов): сбор ядер, грави-импульс, батуты, лёд и чекпоинты.',
+      en: 'Horizontal 2P tether expedition across 3 routes (6–12 stages): energy cores, tether pulse, bounce pads, ice, and checkpoints.'
+    },
+    controls: {
+      ru: 'И1: A/D, W прыжок, S импульс · И2: ←/→, ↑ прыжок, ↓ импульс · C чекпоинт · R рестарт.',
+      en: 'P1: A/D, W jump, S pulse · P2: ←/→, ↑ jump, ↓ pulse · C checkpoint · R restart.'
+    }
+  },
+  {
+    id: 'dont-drop-expedition',
+    mode: 'module',
+    entry: './games/dont-drop-expedition/index.js',
+    genre: 'coop',
+    players: 2,
+    accent: '#fbbf24',
+    scoreMode: 'max',
+    scoreUnit: { ru: 'м', en: 'm' },
+    format: {
+      ru: '12 этапов · 2P баланс',
+      en: '12 stages · 2P balance'
+    },
+    title: {
+      ru: 'Неси, не урони! Великая Экспедиция',
+      en: "Don't Drop! Grand Expedition"
+    },
+    description: {
+      ru: 'Большая кооп-экспедиция на 12 этапов: пронесите аквариум с рыбкой через лёд, батуты, хрупкие и движущиеся платформы с чекпоинтами и ремкомплектами.',
+      en: '12-stage co-op expedition: balance the fragile fishbowl across ice, bounce pads, crumbling and moving platforms with checkpoints and repair kits.'
+    },
+    controls: {
+      ru: 'И1: A/D, W прыжок, S баланс · И2: ←/→, ↑ прыжок, ↓ баланс · C чекпоинт · R рестарт.',
+      en: 'P1: A/D, W jump, S balance · P2: ←/→, ↑ jump, ↓ balance · C checkpoint · R restart.'
+    }
   }
 ];
 

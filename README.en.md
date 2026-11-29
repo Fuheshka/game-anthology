@@ -17,6 +17,7 @@ Live URL (once GitHub Pages is enabled): `https://fuheshka.github.io/game-anthol
 | Carry It! Don't Drop! (`dont-drop`) | Co-op (`coop`) | Two-player physics platformer: shared plank tilt physics, fragile fishbowl cargo, bounce pads, pit hazards, touch controls |
 | Catapult on a Ball (`cat-catapult`) | Co-op (`coop`) | Co-op physics shooter: one player rolls and jumps the ball, the other aims and fires the cat at 12 targets within 60 seconds |
 | Twin Rope Climb (`rope-climb`) | Co-op (`coop`) | Vertical 2P rope-climbing expedition across 4 levels (360–900 m): wind gusts, ice, bounce pads, crumbling ledges, belay anchors, stars, and checkpoints |
+| Gravi-Tether (`gravi-tether`) | Co-op (`coop`) | Horizontal 2P tether expedition across 3 routes (6–12 stages): energy cores, tether pulse, bounce pads, ice, and checkpoints |
 
 ## Run Locally
 

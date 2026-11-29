@@ -75,6 +75,48 @@ export function renderCartridgeSvg(game) {
     `;
   }
 
+  if (game.id === 'gravi-tether') {
+    return `
+      <svg viewBox="0 0 240 120" class="cart-svg" aria-hidden="true">
+        <rect width="240" height="120" rx="8" fill="#0e1116" />
+        <rect x="18" y="88" width="70" height="10" rx="4" fill="#64748b" />
+        <rect x="106" y="66" width="52" height="10" rx="4" fill="#10b981" />
+        <rect x="172" y="80" width="52" height="10" rx="4" fill="#f59e0b" />
+        <path d="M58 68 Q112 88 156 44" fill="none" stroke="#fde047" stroke-width="3" />
+        <circle cx="58" cy="68" r="12" fill="#38bdf8" stroke="#0284c7" stroke-width="2" />
+        <circle cx="156" cy="44" r="18" fill="none" stroke="rgba(253,224,71,0.45)" stroke-width="2" />
+        <circle cx="156" cy="44" r="12" fill="#f472b6" stroke="#db2777" stroke-width="2" />
+        <circle cx="132" cy="36" r="8" fill="#fbbf24" stroke="#fef08a" stroke-width="2" />
+        <circle cx="198" cy="48" r="8" fill="#fbbf24" stroke="#fef08a" stroke-width="2" />
+      </svg>
+    `;
+  }
+
+  if (game.id === 'dont-drop-expedition') {
+    return `
+      <svg viewBox="0 0 240 120" class="cart-svg" aria-hidden="true">
+        <rect width="240" height="120" rx="8" fill="#0e1116" />
+        <rect x="0" y="92" width="84" height="28" fill="#232d3f" />
+        <rect x="0" y="92" width="84" height="4" fill="#38bdf8" />
+        <rect x="96" y="84" width="52" height="14" rx="3" fill="#9333ea" />
+        <rect x="160" y="88" width="80" height="32" fill="#232d3f" />
+        <rect x="160" y="88" width="80" height="4" fill="#f59e0b" />
+        <line x1="204" y1="54" x2="204" y2="88" stroke="#2dd4bf" stroke-width="2.5" />
+        <polygon points="206,54 224,61 206,68" fill="#2dd4bf" />
+        <circle cx="62" cy="77" r="13" fill="#60a5fa" stroke="#2563eb" stroke-width="2.5" />
+        <circle cx="164" cy="73" r="13" fill="#f472b6" stroke="#db2777" stroke-width="2.5" />
+        <g transform="translate(113,65) rotate(-2.5)">
+          <rect x="-54" y="-4" width="108" height="8" rx="4" fill="#d97706" stroke="#fbbf24" stroke-width="1.2" />
+          <rect x="-16" y="-26" width="32" height="22" rx="4" fill="rgba(56,189,248,0.22)" stroke="#bae6fd" stroke-width="2" />
+          <rect x="-14" y="-19" width="28" height="13" rx="2" fill="rgba(56,189,248,0.55)" />
+          <ellipse cx="0" cy="-12" rx="5" ry="3" fill="#fb923c" />
+          <polygon points="-5,-12 -9,-15 -9,-9" fill="#fb923c" />
+        </g>
+        <circle cx="116" cy="24" r="6" fill="#fbbf24" stroke="#fef08a" stroke-width="1.5" />
+      </svg>
+    `;
+  }
+
   return `
     <svg viewBox="0 0 240 120" class="cart-svg" aria-hidden="true">
       <rect width="240" height="120" rx="8" fill="#0e1116" />

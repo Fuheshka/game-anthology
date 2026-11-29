@@ -25,6 +25,34 @@ import {
   stepRopeClimb,
   tryJumpOrPull
 } from '../games/rope-climb/logic.js';
+import { EXPEDITIONS, buildExpeditionWorld } from '../games/gravi-tether/levels.js';
+import {
+  TETHER_LEN,
+  createGraviTetherState,
+  getCollectedCoresCount,
+  restoreCheckpoint,
+  stepGraviTether,
+  triggerTetherPulse,
+  tryJump as tryGraviJump
+} from '../games/gravi-tether/logic.js';
+import {
+  BIOMES as EXP_BIOMES,
+  FINISH_X as EXP_FINISH_X,
+  TOTAL_STAGES as EXP_TOTAL_STAGES,
+  buildExpeditionWorld as buildDontDropExpeditionWorld
+} from '../games/dont-drop-expedition/levels.js';
+import {
+  CANVAS_HEIGHT as EXP_CANVAS_HEIGHT,
+  MAX_PLAYER_DIST as EXP_MAX_PLAYER_DIST,
+  createExpeditionState,
+  getCurrentStageNumber as getExpStageNumber,
+  getDistanceProgress as getExpDistanceProgress,
+  getPlankPoints as getExpPlankPoints,
+  restoreCheckpoint as restoreExpCheckpoint,
+  stepExpedition,
+  triggerBalancePulse,
+  tryJump as tryExpJump
+} from '../games/dont-drop-expedition/logic.js';
 
 test('dont-drop players settle on start platform, jump, and enforce plank max distance', () => {
   let state = createDontDropState();
@@ -223,4 +251,144 @@ test('rope-climb enforces anchored rope pull, coyote jump, star pickup, checkpoi
   const winStep = stepRopeClimb(winState, {}, 1 / 60);
   assert.equal(winStep.state.gameState, 'won');
   assert.equal(winStep.events.won, true);
+});
+
+test('gravi-tether builds 3 expeditions with cores and checkpoints', () => {
+  assert.equal(EXPEDITIONS.length, 3);
+  for (const exp of EXPEDITIONS) {
+    const world = buildExpeditionWorld(exp);
+    assert.equal(world.checkpoints.length, exp.stagesCount);
+    assert.equal(world.cores.length, exp.stagesCount * 3);
+  }
+});
+
+test('gravi-tether supports jump, tether pulse, core pickup, rescue, pit rollback, and win', () => {
+  let state = createGraviTetherState('orbit-bridge');
+
+  for (let i = 0; i < 15; i++) {
+    state = stepGraviTether(state, {}, 1 / 60).state;
+  }
+  assert.equal(state.p1.grounded, true);
+  assert.equal(state.p2.grounded, true);
+
+  const jumpRes = tryGraviJump(state, 'p1');
+  assert.equal(jumpRes.jumped, true);
+  state = jumpRes.state;
+
+  const pulseRes = triggerTetherPulse(state, 'p1');
+  assert.equal(pulseRes.triggered, true);
+  state = pulseRes.state;
+  assert.ok(state.p1.pulseCd > 0);
+
+  // Tether solver constrains distance
+  state.p1.x = 100;
+  state.p2.x = 500;
+  state = stepGraviTether(state, {}, 1 / 60).state;
+  assert.ok(Math.hypot(state.p2.x - state.p1.x, state.p2.y - state.p1.y) <= TETHER_LEN + 2);
+
+  // Collect energy core
+  const core = state.world.cores[0];
+  state.p1.x = core.x;
+  state.p1.y = core.y;
+  state.p2.x = core.x + 20;
+  state.p2.y = core.y;
+  const coreStep = stepGraviTether(state, {}, 1 / 60);
+  assert.equal(getCollectedCoresCount(coreStep.state), 1);
+  assert.equal(coreStep.events.coresCollected.length, 1);
+
+  // Single player falling gets rescued; both in pit restores checkpoint
+  let pitState = createGraviTetherState('orbit-bridge');
+  pitState.p1.y = 710;
+  pitState.p2.y = 710;
+  const pitStep = stepGraviTether(pitState, {}, 1 / 60);
+  assert.equal(pitStep.events.restored, true);
+  assert.equal(pitStep.state.attemptCount, 2);
+
+  const manualRestore = restoreCheckpoint(pitStep.state);
+  assert.equal(manualRestore.restored, true);
+
+  // Finish win
+  let winState = createGraviTetherState('orbit-bridge');
+  winState.p1.x = winState.world.finishX + 10;
+  winState.p2.x = winState.world.finishX + 30;
+  const winStep = stepGraviTether(winState, {}, 1 / 60);
+  assert.equal(winStep.state.gameState, 'won');
+  assert.equal(winStep.events.won, true);
+});
+
+test('dont-drop-expedition builds 12 non-overlapping stages with valid checkpoints and pickups', () => {
+  const world = buildDontDropExpeditionWorld();
+  assert.equal(EXP_BIOMES.length, EXP_TOTAL_STAGES);
+  assert.equal(world.checkpoints.length, EXP_TOTAL_STAGES);
+  assert.ok(world.coins.length >= 40);
+  assert.ok(world.repairPickups.length >= 5);
+
+  // Verify no horizontal overlap between static/moving platform ranges
+  const sorted = [...world.platforms].sort((a, b) => a.baseX - b.baseX);
+  for (let i = 1; i < sorted.length; i++) {
+    const prev = sorted[i - 1];
+    const curr = sorted[i];
+    const prevMaxRight = prev.baseX + prev.w + prev.moveAmpX;
+    const currMinLeft = curr.baseX - curr.moveAmpX;
+    assert.ok(
+      prevMaxRight <= currMinLeft,
+      `Platform ${i - 1} (${prevMaxRight}) overlaps platform ${i} (${currMinLeft})`
+    );
+  }
+});
+
+test('dont-drop-expedition handles jump, balance pulse, player crossing, pit death during cooldown, checkpoint, and win', () => {
+  let state = createExpeditionState();
+  assert.equal(getExpDistanceProgress(state), 0);
+  assert.equal(getExpStageNumber(state), 1);
+
+  for (let i = 0; i < 15; i++) {
+    state = stepExpedition(state, { p1Move: 0, p2Move: 0 }, 1 / 60).state;
+  }
+  assert.equal(state.p1.grounded, true);
+  assert.equal(state.p2.grounded, true);
+
+  // Jump and balance pulse
+  const jumpRes = tryExpJump(state, 'p1');
+  assert.equal(jumpRes.jumped, true);
+  state = jumpRes.state;
+
+  state.cargo.vu = 1.2;
+  state.cargo.u = 0.5;
+  const pulseRes = triggerBalancePulse(state, 'p2');
+  assert.equal(pulseRes.pulsed, true);
+  assert.ok(state.cargo.vu < 0.5);
+  assert.ok(state.cargo.u < 0.5);
+
+  // Crossing players keeps plank left-to-right and flips u consistently
+  state.p1.x = 220;
+  state.p2.x = 180;
+  const pts = getExpPlankPoints(state.p1, state.p2);
+  assert.ok(pts.a.x <= pts.b.x);
+  assert.equal(pts.leftFirst, false);
+
+  // Pit fall must kill even when hitCooldown > 0
+  let pitState = createExpeditionState();
+  pitState.cargo.hitCooldown = 0.3;
+  pitState.p1.y = EXP_CANVAS_HEIGHT + 80;
+  const pitStep = stepExpedition(pitState, {}, 1 / 60);
+  assert.equal(pitStep.state.gameState, 'gameover');
+  assert.equal(pitStep.state.reasonKey, 'fellPit');
+
+  // Checkpoint restore revives with >= 65% HP
+  const restored = restoreExpCheckpoint(pitStep.state);
+  assert.equal(restored.gameState, 'playing');
+  assert.ok(restored.cargo.hp >= 65);
+
+  // Win at FINISH_X reports exact FINISH_X distance
+  let winState = createExpeditionState();
+  winState.p1.x = EXP_FINISH_X + 5;
+  winState.p1.y = 390;
+  winState.p2.x = EXP_FINISH_X + 90;
+  winState.p2.y = 390;
+  winState.cameraX = EXP_FINISH_X - 400;
+  const winStep = stepExpedition(winState, {}, 1 / 60);
+  assert.equal(winStep.state.gameState, 'won');
+  assert.equal(winStep.events.won, true);
+  assert.equal(getExpDistanceProgress(winStep.state), EXP_FINISH_X);
 });
