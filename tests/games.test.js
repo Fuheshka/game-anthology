@@ -66,6 +66,14 @@ import {
   tryMove as tryTmMove,
   undoMove as undoTmMove
 } from '../games/two-minds/logic.js';
+import {
+  beginWave as beginNeonWave,
+  createNeonAbyssState,
+  enterEndlessMode,
+  spawnEnemy as spawnNeonEnemy,
+  stepNeonAbyss,
+  triggerBomb as triggerNeonBomb
+} from '../games/neon-abyss/logic.js';
 
 test('dont-drop players settle on start platform, jump, and enforce plank max distance', () => {
   let state = createDontDropState();
@@ -534,4 +542,111 @@ test('two-minds all 5 levels are solvable end-to-end', () => {
     ['blue', 0, 1, 5], ['blue', 1, 0, 4],
     ['red', 1, 0, 1], ['red', 0, -1, 3], ['red', 1, 0, 3], ['red', -1, 0, 1], ['red', 0, 1, 1]
   ]);
+});
+
+test('neon-abyss builds 15 waves + endless, moves players with focus, and revives downed partner', () => {
+  let st = createNeonAbyssState({ diffKey: 'norm', startPlaying: true, rng: () => 0.5 });
+  assert.equal(st.mode, 'play');
+  assert.equal(st.players.length, 2);
+
+  // Focus halves speed (150 vs 320)
+  const x1Start = st.players[0].x;
+  const x2Start = st.players[1].x;
+  st = stepNeonAbyss(st, { p1: { moveX: 1, focus: true }, p2: { moveX: 1, focus: false } }, 0.05, () => 0.5).state;
+  const dx1 = st.players[0].x - x1Start;
+  const dx2 = st.players[1].x - x2Start;
+  assert.ok(Math.abs(dx1 - 7.5) < 0.1);
+  assert.ok(Math.abs(dx2 - 16) < 0.1);
+
+  // Down P1 and revive by having P2 stand within 70px for 1.6s
+  st.players[0].downed = true;
+  st.players[0].hearts = 0;
+  st.players[0].dx = 500;
+  st.players[0].dy = 500;
+  st.players[1].x = 500;
+  st.players[1].y = 510;
+  for (let i = 0; i < 40; i++) {
+    st = stepNeonAbyss(st, { p1: {}, p2: {} }, 0.05, () => 0.5).state;
+  }
+  assert.equal(st.players[0].downed, false);
+  assert.equal(st.players[0].hearts, 2);
+});
+
+test('neon-abyss fixes laser multi-hit bug and blocks graze during invulnerability', () => {
+  let st = createNeonAbyssState({ diffKey: 'norm', startPlaying: true, rng: () => 0.5 });
+  st.waveCtl.mode = 'active';
+  st.waveCtl.idx = 99;
+  st.players[0].weapon = 'laser';
+  st.players[0].power = 1;
+  st.players[0].x = 500;
+  st.players[0].y = 500;
+  st.players[0].inv = 0;
+  st.players[0].fireT = 0;
+
+  const tank = spawnNeonEnemy(st, 'tank', 500, 420, {}, () => 0.5);
+  const startHp = tank.hp;
+  // Step once so laser fires and crosses tank (2 substeps)
+  st = stepNeonAbyss(st, { p1: {}, p2: {} }, 0.016, () => 0.5).state;
+  // Continue stepping across tank; laser bolt should hit tank only ONCE (7 dmg)
+  for (let i = 0; i < 4; i++) {
+    st.players[0].fireT = 999; // prevent firing additional bolts
+    st = stepNeonAbyss(st, { p1: {}, p2: {} }, 0.016, () => 0.5).state;
+  }
+  assert.equal(tank.hp, startHp - 7);
+
+  // Graze must not charge while invulnerable, and must charge independently per player when vulnerable
+  st.ebullets.push({
+    x: st.players[0].x + 18,
+    y: st.players[0].y,
+    vx: 0,
+    vy: 0,
+    r: 5,
+    type: 'm',
+    color: '#ff2e88',
+    needle: false,
+    homing: false,
+    ht: 0,
+    turn: 0,
+    spd: 0,
+    t: 0,
+    grazedMask: 0
+  });
+  st.players[0].inv = 1.0;
+  st.players[0].graze = 0;
+  st = stepNeonAbyss(st, { p1: {}, p2: {} }, 0.016, () => 0.5).state;
+  assert.equal(st.players[0].graze, 0);
+
+  st.players[0].inv = 0;
+  st = stepNeonAbyss(st, { p1: {}, p2: {} }, 0.016, () => 0.5).state;
+  assert.ok(st.players[0].graze > 0);
+  assert.equal(st.run.grazes, 1);
+});
+
+test('neon-abyss bomb clears bullets, wave 15 victory prevents gameover race, and endless continues', () => {
+  let st = createNeonAbyssState({ diffKey: 'norm', startPlaying: true, rng: () => 0.5 });
+  beginNeonWave(st, 15, [], () => 0.5);
+  for (let i = 0; i < 36; i++) {
+    st = stepNeonAbyss(st, { p1: {}, p2: {} }, 0.05, () => 0.5).state;
+  }
+  assert.ok(st.boss);
+  st.boss.inv = 0;
+  st.boss.hp = 100;
+  st.ebullets.push({ x: 500, y: 300, vx: 0, vy: 100, r: 5, type: 'm', color: '#ff2e88', t: 0, grazedMask: 0 });
+
+  const bombed = triggerNeonBomb(st, 0, [], () => 0.5);
+  assert.equal(bombed, true);
+  assert.equal(st.ebullets.length, 0);
+  assert.ok(st.boss.dying > 0);
+
+  // Finish boss dying animation (1.5s) and wave 15 victory celebration (2.4s)
+  for (let i = 0; i < 95; i++) {
+    st = stepNeonAbyss(st, { p1: {}, p2: {} }, 0.05, () => 0.5).state;
+    if (st.mode === 'win') break;
+  }
+  assert.equal(st.mode, 'win');
+
+  enterEndlessMode(st);
+  assert.equal(st.mode, 'play');
+  assert.equal(st.run.endless, true);
+  assert.equal(st.waveCtl.next, 16);
 });

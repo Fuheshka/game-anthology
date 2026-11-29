@@ -141,6 +141,29 @@ export function renderCartridgeSvg(game) {
     `;
   }
 
+  if (game.id === 'neon-abyss') {
+    return `
+      <svg viewBox="0 0 240 120" class="cart-svg" aria-hidden="true">
+        <rect width="240" height="120" rx="8" fill="#060312" />
+        <circle cx="56" cy="24" r="46" fill="rgba(180,75,255,0.16)" />
+        <circle cx="184" cy="34" r="42" fill="rgba(255,46,136,0.14)" />
+        <circle cx="120" cy="32" r="20" fill="rgba(255,46,136,0.22)" stroke="#ff2e88" stroke-width="3" stroke-dasharray="14 8" />
+        <circle cx="120" cy="32" r="11" fill="#ff2e88" />
+        <circle cx="120" cy="32" r="4.5" fill="#ffffff" />
+        <circle cx="88" cy="52" r="3" fill="#ff2e88" />
+        <circle cx="152" cy="52" r="3" fill="#b44bff" />
+        <circle cx="104" cy="64" r="3" fill="#b44bff" />
+        <circle cx="136" cy="64" r="3" fill="#ff2e88" />
+        <circle cx="70" cy="66" r="2.5" fill="#ff9f43" />
+        <circle cx="170" cy="66" r="2.5" fill="#ff9f43" />
+        <rect x="86" y="68" width="4" height="14" rx="2" fill="#2ee6ff" opacity="0.85" />
+        <rect x="150" y="68" width="4" height="14" rx="2" fill="#ffb020" opacity="0.85" />
+        <polygon points="88,82 98,104 88,99 78,104" fill="#2ee6ff" stroke="#ffffff" stroke-width="1" />
+        <polygon points="152,82 162,104 152,99 142,104" fill="#ffb020" stroke="#ffffff" stroke-width="1" />
+      </svg>
+    `;
+  }
+
   return `
     <svg viewBox="0 0 240 120" class="cart-svg" aria-hidden="true">
       <rect width="240" height="120" rx="8" fill="#0e1116" />

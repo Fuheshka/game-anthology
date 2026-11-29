@@ -156,6 +156,32 @@ export const GAMES = [
       ru: 'Красный: W A S D · Синий: ← ↑ → ↓ · Z отмена хода · R рестарт.',
       en: 'Red: W A S D · Blue: ← ↑ → ↓ · Z undo · R restart.'
     }
+  },
+  {
+    id: 'neon-abyss',
+    mode: 'module',
+    entry: './games/neon-abyss/index.js',
+    genre: 'coop',
+    players: 2,
+    accent: '#ff2e88',
+    scoreMode: 'max',
+    scoreUnit: { ru: 'очк.', en: 'pts' },
+    format: {
+      ru: '2P 1 экран / онлайн',
+      en: '2P local / online'
+    },
+    title: {
+      ru: 'Неоновая Бездна',
+      en: 'Neon Abyss'
+    },
+    description: {
+      ru: 'Кооперативный bullet-hell шутер на 15 волн и 3 босса (плюс бесконечный режим): автоогонь, граза для заряда бомб, 6 видов оружия и воскрешение напарника.',
+      en: 'Co-op bullet-hell shooter across 15 waves and 3 bosses (plus endless mode): auto-fire, bullet-graze bomb charging, 6 weapons, and partner revival.'
+    },
+    controls: {
+      ru: 'И1: WASD + Space (бомба) + L-Shift (фокус) · И2: ←↑→↓ + Enter (бомба) + R-Shift (фокус) · Esc/P пауза.',
+      en: 'P1: WASD + Space (bomb) + L-Shift (focus) · P2: Arrows + Enter (bomb) + R-Shift (focus) · Esc/P pause.'
+    }
   }
 ];
 
