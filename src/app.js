@@ -1,9 +1,11 @@
 import { GAMES, GENRES, filterGames, getGameById } from './core/registry.js';
-import { buildGameHash, parseRoute } from './core/router.js';
+import { buildGameHash, parseRoomFromHash, parseRoute } from './core/router.js';
 import { detectLanguage, translate } from './core/i18n.js';
 import { createScoreStore } from './core/storage.js';
 import { createAudioEngine } from './core/audio.js';
+import { createNetManager } from './core/net.js';
 import { renderCartridgeSvg } from './ui/cartridgeArt.js';
+import { createOnlinePanel } from './ui/onlinePanel.js';
 
 const GENRE_I18N_KEY = {
   all: 'allGenres',
@@ -16,6 +18,7 @@ const store = createScoreStore();
 const initialLang = store.getPref('lang', detectLanguage(navigator.language));
 const initialMuted = store.getPref('muted', false);
 const audio = createAudioEngine(initialMuted);
+const net = createNetManager();
 
 const state = {
   lang: initialLang === 'ru' ? 'ru' : 'en',
@@ -44,9 +47,47 @@ const els = {
   hudBestLabel: document.querySelector('[data-role="hud-best-label"]'),
   hudBestValue: document.querySelector('[data-role="hud-best-value"]'),
   restartBtn: document.querySelector('[data-role="restart-btn"]'),
+  modeSwitch: document.querySelector('[data-role="mode-switch"]'),
+  onlinePanel: document.querySelector('[data-role="online-panel"]'),
   gameMount: document.querySelector('[data-role="game-mount"]'),
   stageControls: document.querySelector('[data-role="stage-controls"]')
 };
+
+const onlinePanel = createOnlinePanel({
+  container: els.onlinePanel,
+  net,
+  getLang: () => state.lang,
+  translate,
+  getActiveGameId: () => state.activeGame?.id ?? null,
+  audio
+});
+
+function syncModeUi() {
+  const snap = net.getSnapshot();
+  els.modeSwitch.querySelectorAll('[data-play-mode]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.playMode === snap.mode);
+  });
+  els.stageView.classList.toggle('is-online-host', snap.mode === 'online' && snap.role === 'host');
+  els.stageView.classList.toggle('is-online-guest', snap.mode === 'online' && snap.role === 'guest');
+
+  if (state.activeGame) {
+    if (snap.mode === 'online') {
+      if (snap.connected) {
+        els.stageControls.textContent =
+          snap.role === 'guest' ? t('onlineControlsGuest') : t('onlineControlsHost');
+      } else if (snap.role === 'host') {
+        els.stageControls.textContent = t('onlineControlsWaiting');
+      } else {
+        els.stageControls.textContent = t('onlineJoining');
+      }
+    } else {
+      els.stageControls.textContent = state.activeGame.controls?.[state.lang] ?? '';
+    }
+  }
+  onlinePanel.render();
+}
+
+net.onStatus(syncModeUi);
 
 function t(key) {
   return translate(state.lang, key);
@@ -153,9 +194,14 @@ function updateBestHud(game) {
   els.hudBestValue.textContent = best > 0 ? `${best}${unit ? ` ${unit}` : ''}` : '—';
 }
 
-async function openGame(gameId) {
+async function openGame(gameId, { room = null } = {}) {
   const game = getGameById(gameId);
+  const switchingGame = state.activeGame?.id !== gameId;
   unmountActiveGame();
+
+  if (switchingGame && !room) {
+    net.setMode('local');
+  }
 
   if (!game) {
     window.location.hash = '#/';
@@ -169,10 +215,17 @@ async function openGame(gameId) {
 
   els.stageTitle.textContent = game.title[state.lang];
   els.stageStatus.textContent = t('statusReady');
-  els.stageControls.textContent = game.controls?.[state.lang] ?? '';
   els.hudScoreLabel.textContent = t('scoreLabel');
   els.hudScoreValue.textContent = '0';
   updateBestHud(game);
+  syncModeUi();
+
+  if (room) {
+    const snap = net.getSnapshot();
+    if (!snap.connected || snap.roomCode !== room) {
+      net.joinRoom(room);
+    }
+  }
 
   if (game.mode === 'iframe') {
     const frame = document.createElement('iframe');
@@ -200,6 +253,7 @@ async function openGame(gameId) {
     state.activeInstance = mod.mount(els.gameMount, {
       lang: state.lang,
       audio,
+      net,
       submitScore(value) {
         const improved = store.submitScore(game.id, value, { mode: game.scoreMode });
         if (improved) {
@@ -231,6 +285,7 @@ async function openGame(gameId) {
 
 function showCatalog() {
   unmountActiveGame();
+  net.setMode('local');
   els.stageView.classList.add('is-hidden');
   els.catalogView.classList.remove('is-hidden');
   els.backBtn.classList.add('is-hidden');
@@ -241,11 +296,19 @@ function showCatalog() {
 function handleRoute() {
   const route = parseRoute(window.location.hash);
   if (route.view === 'game' && route.gameId) {
-    openGame(route.gameId);
+    const room = parseRoomFromHash(window.location.hash);
+    openGame(route.gameId, { room });
   } else {
     showCatalog();
   }
 }
+
+els.modeSwitch.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-play-mode]');
+  if (!btn) return;
+  audio.playClick();
+  net.setMode(btn.dataset.playMode);
+});
 
 els.backBtn.addEventListener('click', () => {
   audio.playClick();
@@ -277,6 +340,7 @@ els.langBtn.addEventListener('click', () => {
     renderGenreTabs();
     renderCatalog();
   }
+  syncModeUi();
 });
 
 els.searchInput.addEventListener('input', (e) => {

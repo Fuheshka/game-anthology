@@ -12,6 +12,7 @@ import {
   triggerBalancePulse,
   tryJump
 } from './logic.js';
+import { createCoopSession, isInputFocused, smoothEntity } from '../../src/core/coopSession.js';
 
 const STRINGS = {
   ru: {
@@ -153,9 +154,175 @@ export function mount(container, api) {
 
   const keys = {};
   let state = createExpeditionState();
+  let guestTarget = null;
   let particles = [];
   let rafId = null;
   let lastTime = 0;
+
+  function buildSnapshot() {
+    const dynamicPlatforms = [];
+    for (let i = 0; i < state.world.platforms.length; i++) {
+      const pl = state.world.platforms[i];
+      if (pl.type === 'moving' || pl.type === 'crumble') {
+        dynamicPlatforms.push([
+          i,
+          pl.x,
+          pl.y,
+          pl.dx || 0,
+          pl.dy || 0,
+          pl.broken ? 1 : 0,
+          pl.crumbleTimer || 0,
+          pl.respawnTimer || 0
+        ]);
+      }
+    }
+    return {
+      p1: state.p1,
+      p2: state.p2,
+      cargo: state.cargo,
+      cameraX: state.cameraX,
+      gameState: state.gameState,
+      reasonKey: state.reasonKey,
+      shakeTime: state.shakeTime,
+      waterSlosh: state.waterSlosh,
+      elapsedTime: state.elapsedTime,
+      collectedCoins: state.collectedCoins,
+      worldTime: state.worldTime,
+      bannerKey: state.bannerKey,
+      bannerStageLabel: state.bannerStageLabel,
+      bannerValue: state.bannerValue,
+      bannerTimer: state.bannerTimer,
+      activeCpId: state.activeCheckpoint?.id ?? 0,
+      coinsFlags: state.world.coins.map((c) => (c.collected ? 1 : 0)),
+      repairsFlags: state.world.repairPickups.map((r) => (r.collected ? 1 : 0)),
+      cpFlags: state.world.checkpoints.map((c) => (c.reached ? 1 : 0)),
+      dynamicPlatforms
+    };
+  }
+
+  function applyFx(name, d) {
+    if (name === 'jump') {
+      playTone(d.wasBounce ? 230 : 260, 'triangle', 0.11, 0.07, d.wasBounce ? 640 : 460);
+      spawnParticles(d.x, d.y, d.color, 6);
+    } else if (name === 'balance') {
+      playTone(390, 'sine', 0.12, 0.07, 540);
+      spawnParticles(d.x, d.y, '#fde68a', 7, 130);
+    } else if (name === 'restore' || name === 'reset') {
+      particles = [];
+      if (name === 'restore') playTone(175, 'sawtooth', 0.16, 0.08, 85);
+    } else if (name === 'bounce') {
+      playTone(220, 'sine', 0.18, 0.09, 620);
+      spawnParticles(d.x, d.y, '#34d399', 10, 180);
+    } else if (name === 'crumble') {
+      playTone(135, 'sawtooth', 0.14, 0.07, 65);
+      spawnParticles(d.x, d.y, '#c084fc', 10, 160);
+    } else if (name === 'land') {
+      playTone(110, 'sine', 0.08, 0.05);
+    } else if (name === 'coin') {
+      playTone(740, 'triangle', 0.1, 0.07, 1040);
+      spawnParticles(d.x, d.y, '#fbbf24', 8, 130);
+    } else if (name === 'repair') {
+      playTone(440, 'sine', 0.12, 0.08, 660);
+      spawnParticles(d.x, d.y, '#34d399', 12, 160);
+    } else if (name === 'checkpoint') {
+      playTone(523, 'triangle', 0.12, 0.08);
+      playTone(659, 'triangle', 0.12, 0.08, null, 0.1);
+      spawnParticles(d.x, d.y, '#2dd4bf', 14, 180);
+    } else if (name === 'impact') {
+      playTone(130, 'sawtooth', 0.18, 0.09, 55);
+      spawnParticles(d.x, d.y, '#38bdf8', 12, 200);
+      if (d.fatal) {
+        playTone(180, 'sawtooth', 0.45, 0.11, 45);
+        spawnParticles(d.x, d.y, '#f87171', 26, 260);
+      }
+    } else if (name === 'won') {
+      api.submitScore(FINISH_X);
+      playTone(523, 'triangle', 0.14, 0.08);
+      playTone(659, 'triangle', 0.14, 0.08, null, 0.11);
+      playTone(784, 'triangle', 0.25, 0.09, null, 0.22);
+    }
+  }
+
+  const session = createCoopSession(api, {
+    onPeerReady() {
+      session.sendSnapshot(buildSnapshot(), { immediate: true });
+    },
+    onRoleChange(snap) {
+      if (snap.mode === 'local' || snap.role === 'host') {
+        guestTarget = null;
+      }
+    },
+    onAction(name) {
+      if (name === 'jump') handleJump('p2');
+      else if (name === 'balance') handleBalance('p2');
+      else if (name === 'restore') handleRestoreCheckpoint();
+      else if (name === 'restart') resetGame();
+    },
+    onSnapshot(snap) {
+      if (Array.isArray(snap.coinsFlags)) {
+        for (let i = 0; i < state.world.coins.length; i++) {
+          state.world.coins[i].collected = Boolean(snap.coinsFlags[i]);
+        }
+      }
+      if (Array.isArray(snap.repairsFlags)) {
+        for (let i = 0; i < state.world.repairPickups.length; i++) {
+          state.world.repairPickups[i].collected = Boolean(snap.repairsFlags[i]);
+        }
+      }
+      if (Array.isArray(snap.cpFlags)) {
+        for (let i = 0; i < state.world.checkpoints.length; i++) {
+          state.world.checkpoints[i].reached = Boolean(snap.cpFlags[i]);
+        }
+      }
+      if (Array.isArray(snap.dynamicPlatforms)) {
+        for (const [idx, x, y, dx, dy, broken, crumbleTimer, respawnTimer] of snap.dynamicPlatforms) {
+          const pl = state.world.platforms[idx];
+          if (pl) {
+            pl.x = x;
+            pl.y = y;
+            pl.dx = dx;
+            pl.dy = dy;
+            pl.broken = Boolean(broken);
+            pl.crumbleTimer = crumbleTimer;
+            pl.respawnTimer = respawnTimer;
+          }
+        }
+      }
+
+      const farJump =
+        !guestTarget ||
+        snap.gameState !== state.gameState ||
+        Math.hypot(snap.p1.x - state.p1.x, snap.p1.y - state.p1.y) > 160;
+      if (farJump) {
+        if (snap.gameState === 'playing' && state.gameState !== 'playing') {
+          particles = [];
+        }
+        state.p1 = { ...snap.p1 };
+        state.p2 = { ...snap.p2 };
+        state.cameraX = snap.cameraX;
+      }
+      state.cargo = { ...snap.cargo };
+      state.gameState = snap.gameState;
+      state.reasonKey = snap.reasonKey;
+      state.shakeTime = snap.shakeTime;
+      state.waterSlosh = snap.waterSlosh;
+      state.elapsedTime = snap.elapsedTime;
+      state.collectedCoins = snap.collectedCoins;
+      state.worldTime = snap.worldTime;
+      state.bannerKey = snap.bannerKey;
+      state.bannerStageLabel = snap.bannerStageLabel;
+      state.bannerValue = snap.bannerValue;
+      state.bannerTimer = snap.bannerTimer;
+      state.activeCheckpoint =
+        state.world.checkpoints.find((c) => c.id === snap.activeCpId) ?? state.world.checkpoints[0];
+      guestTarget = snap;
+
+      const dist = getDistanceProgress(state);
+      if (dist > 0) api.submitScore(dist);
+      syncHud();
+    },
+    onFx: applyFx
+  });
 
   function playTone(freq, type = 'sine', duration = 0.12, gain = 0.08, slideTo = null, delay = 0) {
     api.audio.playTone(freq, { type, duration, gain, slideTo, delay });
@@ -215,6 +382,7 @@ export function mount(container, api) {
       res.wasBounce ? 640 : 460
     );
     spawnParticles(res.x, res.y, res.color, 6);
+    session.sendFx('jump', { x: res.x, y: res.y, color: res.color, wasBounce: res.wasBounce });
   }
 
   function handleBalance(playerKey) {
@@ -223,19 +391,32 @@ export function mount(container, api) {
     state = res.state;
     playTone(390, 'sine', 0.12, 0.07, 540);
     spawnParticles(res.x, res.y, '#fde68a', 7, 130);
+    session.sendFx('balance', { x: res.x, y: res.y });
   }
 
   function handleRestoreCheckpoint() {
+    if (session.isGuest()) {
+      session.sendAction('restore');
+      return;
+    }
     state = restoreCheckpoint(state);
     particles = [];
     playTone(175, 'sawtooth', 0.16, 0.08, 85);
     syncHud();
+    session.sendFx('restore');
+    session.sendSnapshot(buildSnapshot(), { immediate: true });
   }
 
   function resetGame() {
+    if (session.isGuest()) {
+      session.sendAction('restart');
+      return;
+    }
     state = createExpeditionState();
     particles = [];
     syncHud();
+    session.sendFx('reset');
+    session.sendSnapshot(buildSnapshot(), { immediate: true });
   }
 
   function clearKeys() {
@@ -245,15 +426,21 @@ export function mount(container, api) {
   }
 
   function onKeyDown(e) {
+    if (isInputFocused(e)) return;
     const code = e.code;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
       e.preventDefault();
     }
     if (!keys[code]) {
-      if (code === 'KeyW') handleJump('p1');
-      if (code === 'ArrowUp') handleJump('p2');
-      if (code === 'KeyS') handleBalance('p1');
-      if (code === 'ArrowDown') handleBalance('p2');
+      const mapped = session.mapKey(code);
+      if (mapped && mapped.action === 'up') {
+        if (session.isGuest()) session.sendAction('jump');
+        else handleJump(mapped.player);
+      }
+      if (mapped && mapped.action === 'down') {
+        if (session.isGuest()) session.sendAction('balance');
+        else handleBalance(mapped.player);
+      }
       if (code === 'KeyC') handleRestoreCheckpoint();
       if (code === 'KeyR') resetGame();
     }
@@ -277,8 +464,20 @@ export function mount(container, api) {
     const onDown = (e) => {
       e.preventDefault();
       if (holdKey) keys[holdKey] = true;
-      if (jumpPlayer) handleJump(jumpPlayer);
-      if (balancePlayer) handleBalance(balancePlayer);
+      if (jumpPlayer) {
+        if (session.isGuest()) {
+          if (jumpPlayer === 'p2') session.sendAction('jump');
+        } else if (!session.isHost() || jumpPlayer === 'p1') {
+          handleJump(jumpPlayer);
+        }
+      }
+      if (balancePlayer) {
+        if (session.isGuest()) {
+          if (balancePlayer === 'p2') session.sendAction('balance');
+        } else if (!session.isHost() || balancePlayer === 'p1') {
+          handleBalance(balancePlayer);
+        }
+      }
     };
     const onUp = () => {
       if (holdKey) keys[holdKey] = false;
@@ -303,8 +502,35 @@ export function mount(container, api) {
   document.addEventListener('visibilitychange', onVisibilityChange);
 
   function update(dt) {
-    const p1Move = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-    const p2Move = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+    if (session.isGuest()) {
+      const ctrl = session.resolve(keys);
+      if (ctrl.localGuestInput) session.syncGuestInput(ctrl.localGuestInput);
+      if (guestTarget) {
+        smoothEntity(state.p1, guestTarget.p1, dt);
+        smoothEntity(state.p2, guestTarget.p2, dt);
+        state.cameraX += (guestTarget.cameraX - state.cameraX) * Math.min(1, dt * 18);
+        state.shakeTime = Math.max(0, state.shakeTime - dt);
+        state.bannerTimer = Math.max(0, state.bannerTimer - dt);
+        syncHud();
+      }
+      for (const c of state.world.coins) {
+        if (!c.collected) c.phase += 3 * dt;
+      }
+      for (const rp of state.world.repairPickups) {
+        if (!rp.collected) rp.phase += 2.5 * dt;
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 420 * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+      return;
+    }
+
+    const { p1Move, p2Move } = session.resolve(keys);
 
     const { state: nextState, events } = stepExpedition(state, { p1Move, p2Move }, dt);
     state = nextState;
@@ -312,26 +538,32 @@ export function mount(container, api) {
     for (const bounce of events.bounces) {
       playTone(220, 'sine', 0.18, 0.09, 620);
       spawnParticles(bounce.x, bounce.y, '#34d399', 10, 180);
+      session.sendFx('bounce', { x: bounce.x, y: bounce.y });
     }
     for (const crumble of events.crumbles) {
       playTone(135, 'sawtooth', 0.14, 0.07, 65);
       spawnParticles(crumble.x, crumble.y, '#c084fc', 10, 160);
+      session.sendFx('crumble', { x: crumble.x, y: crumble.y });
     }
     if (events.landed) {
       playTone(110, 'sine', 0.08, 0.05);
+      session.sendFx('land');
     }
     for (const coin of events.coinsCollected) {
       playTone(740, 'triangle', 0.1, 0.07, 1040);
       spawnParticles(coin.x, coin.y, '#fbbf24', 8, 130);
+      session.sendFx('coin', { x: coin.x, y: coin.y });
     }
     for (const rp of events.repairsCollected) {
       playTone(440, 'sine', 0.12, 0.08, 660);
       spawnParticles(rp.x, rp.y, '#34d399', 12, 160);
+      session.sendFx('repair', { x: rp.x, y: rp.y });
     }
     if (events.checkpointReached) {
       playTone(523, 'triangle', 0.12, 0.08);
       playTone(659, 'triangle', 0.12, 0.08, null, 0.1);
       spawnParticles(events.checkpointReached.x, events.checkpointReached.y, '#2dd4bf', 14, 180);
+      session.sendFx('checkpoint', { x: events.checkpointReached.x, y: events.checkpointReached.y });
     }
     for (const imp of events.impacts) {
       playTone(130, 'sawtooth', 0.18, 0.09, 55);
@@ -340,6 +572,7 @@ export function mount(container, api) {
         playTone(180, 'sawtooth', 0.45, 0.11, 45);
         spawnParticles(imp.x, imp.y, '#f87171', 26, 260);
       }
+      session.sendFx('impact', { x: imp.x, y: imp.y, fatal: imp.fatal });
     }
     if (events.lost) {
       api.submitScore(getDistanceProgress(state));
@@ -349,6 +582,7 @@ export function mount(container, api) {
       playTone(523, 'triangle', 0.14, 0.08);
       playTone(659, 'triangle', 0.14, 0.08, null, 0.11);
       playTone(784, 'triangle', 0.25, 0.09, null, 0.22);
+      session.sendFx('won');
     }
 
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -361,6 +595,9 @@ export function mount(container, api) {
     }
 
     syncHud();
+    session.sendSnapshot(buildSnapshot(), {
+      immediate: events.won || events.lost || Boolean(events.checkpointReached)
+    });
   }
 
   function drawPlayer(player, label) {
@@ -706,6 +943,7 @@ export function mount(container, api) {
     restart: resetGame,
     unmount() {
       if (rafId !== null) cancelAnimationFrame(rafId);
+      session.destroy();
       cpBtn.removeEventListener('click', handleRestoreCheckpoint);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);

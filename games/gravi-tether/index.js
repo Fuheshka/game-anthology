@@ -11,6 +11,7 @@ import {
   triggerTetherPulse,
   tryJump
 } from './logic.js';
+import { createCoopSession, isInputFocused, smoothEntity } from '../../src/core/coopSession.js';
 
 const STRINGS = {
   ru: {
@@ -155,10 +156,174 @@ export function mount(container, api) {
 
   const keys = {};
   const activeTouchKeys = new Map();
+  let guestTarget = null;
   let particles = [];
   let rafId = null;
   let lastTime = 0;
   const pendingTimeouts = new Set();
+
+  function buildSnapshot() {
+    const dynamicPlatforms = [];
+    for (let i = 0; i < state.world.platforms.length; i++) {
+      const pl = state.world.platforms[i];
+      if (pl.type === 'moving' || pl.type === 'crumble') {
+        dynamicPlatforms.push([
+          i,
+          pl.x,
+          pl.y,
+          pl.dx || 0,
+          pl.broken ? 1 : 0,
+          pl.crumbleTimer || 0,
+          pl.respawnTimer || 0
+        ]);
+      }
+    }
+    return {
+      expId: currentExpId,
+      p1: state.p1,
+      p2: state.p2,
+      cameraX: state.cameraX,
+      elapsedTime: state.elapsedTime,
+      attemptCount: state.attemptCount,
+      worldTime: state.worldTime,
+      activeCheckpointIndex: state.activeCheckpointIndex,
+      gameState: state.gameState,
+      bannerEvent: state.bannerEvent,
+      bannerTimer: state.bannerTimer,
+      completedExpeditions: [...completedExpeditions],
+      coresFlags: state.world.cores.map((c) => (c.collected ? 1 : 0)),
+      cpFlags: state.world.checkpoints.map((c) => (c.reached ? 1 : 0)),
+      dynamicPlatforms
+    };
+  }
+
+  function applyFx(name, d) {
+    if (name === 'jump') {
+      playTone(d.isBounce ? 280 : 250, 'triangle', 0.11, 0.075, d.isBounce ? 660 : 470);
+      spawnParticles(d.x, d.y, d.color, 7, 150);
+    } else if (name === 'pulse') {
+      playTone(360, 'sine', 0.13, 0.08, 620);
+      spawnParticles(d.midX, d.midY, '#fde68a', 10, 160);
+    } else if (name === 'bounce') {
+      playTone(270, 'sine', 0.16, 0.085, 660);
+      spawnParticles(d.x, d.y, '#34d399', 10, 175);
+    } else if (name === 'crumble') {
+      playTone(135, 'sawtooth', 0.14, 0.07, 65);
+      spawnParticles(d.x, d.y, '#c084fc', 12, 170);
+    } else if (name === 'land') {
+      playTone(115, 'sine', 0.07, 0.045);
+    } else if (name === 'core') {
+      playTone(620, 'triangle', 0.12, 0.08, 920);
+      spawnParticles(d.x, d.y, '#fbbf24', 14, 180);
+    } else if (name === 'rescue') {
+      playTone(260, 'sine', 0.12, 0.07, 480);
+      spawnParticles(d.x, d.y, '#38bdf8', 12, 160);
+    } else if (name === 'checkpoint') {
+      playTone(523, 'triangle', 0.12, 0.08);
+      const tid = setTimeout(() => playTone(659, 'triangle', 0.12, 0.08), 100);
+      pendingTimeouts.add(tid);
+      spawnParticles(d.x, d.y, '#2dd4bf', 16, 200);
+    } else if (name === 'restore') {
+      particles = [];
+      playTone(170, 'sawtooth', 0.17, 0.08, 80);
+    } else if (name === 'selectExp') {
+      clearPendingTimeouts();
+      particles = [];
+    } else if (name === 'won') {
+      playTone(523, 'triangle', 0.15, 0.09);
+      const t1 = setTimeout(() => playTone(659, 'triangle', 0.15, 0.09), 120);
+      const t2 = setTimeout(() => playTone(784, 'triangle', 0.28, 0.1), 240);
+      pendingTimeouts.add(t1);
+      pendingTimeouts.add(t2);
+    }
+  }
+
+  const session = createCoopSession(api, {
+    onPeerReady() {
+      session.sendSnapshot(buildSnapshot(), { immediate: true });
+    },
+    onRoleChange(snap) {
+      if (snap.mode === 'local' || snap.role === 'host') {
+        guestTarget = null;
+      }
+    },
+    onAction(name, data) {
+      if (name === 'jump') handleJump('p2');
+      else if (name === 'pulse') handlePulse('p2');
+      else if (name === 'restore') handleRestore();
+      else if (name === 'restart') selectExpedition(currentExpId);
+      else if (name === 'selectExp' && data.expId) selectExpedition(data.expId);
+      else if (name === 'nextExp') {
+        const nextExp = getNextExpedition();
+        if (nextExp) selectExpedition(nextExp.id);
+      }
+    },
+    onSnapshot(snap) {
+      let expSwitched = false;
+      if (snap.expId && snap.expId !== currentExpId) {
+        currentExpId = snap.expId;
+        state = createGraviTetherState(currentExpId);
+        particles = [];
+        guestTarget = null;
+        expSwitched = true;
+      }
+      if (Array.isArray(snap.completedExpeditions)) {
+        completedExpeditions.clear();
+        for (const id of snap.completedExpeditions) completedExpeditions.add(id);
+        renderExpeditionButtons();
+      } else if (expSwitched) {
+        renderExpeditionButtons();
+      }
+
+      if (Array.isArray(snap.coresFlags)) {
+        for (let i = 0; i < state.world.cores.length; i++) {
+          state.world.cores[i].collected = Boolean(snap.coresFlags[i]);
+        }
+      }
+      if (Array.isArray(snap.cpFlags)) {
+        for (let i = 0; i < state.world.checkpoints.length; i++) {
+          state.world.checkpoints[i].reached = Boolean(snap.cpFlags[i]);
+        }
+      }
+      if (Array.isArray(snap.dynamicPlatforms)) {
+        for (const [idx, x, y, dx, broken, crumbleTimer, respawnTimer] of snap.dynamicPlatforms) {
+          const pl = state.world.platforms[idx];
+          if (pl) {
+            pl.x = x;
+            pl.y = y;
+            pl.dx = dx;
+            pl.broken = Boolean(broken);
+            pl.crumbleTimer = crumbleTimer;
+            pl.respawnTimer = respawnTimer;
+          }
+        }
+      }
+
+      const farJump =
+        !guestTarget ||
+        expSwitched ||
+        snap.gameState !== state.gameState ||
+        Math.hypot(snap.p1.x - state.p1.x, snap.p1.y - state.p1.y) > 160;
+      if (farJump) {
+        state.p1 = { ...snap.p1 };
+        state.p2 = { ...snap.p2 };
+        state.cameraX = snap.cameraX;
+      }
+      state.elapsedTime = snap.elapsedTime;
+      state.attemptCount = snap.attemptCount;
+      state.worldTime = snap.worldTime;
+      state.activeCheckpointIndex = snap.activeCheckpointIndex;
+      state.gameState = snap.gameState;
+      state.bannerEvent = snap.bannerEvent;
+      state.bannerTimer = snap.bannerTimer;
+      guestTarget = snap;
+
+      const collected = getCollectedCoresCount(state);
+      if (collected > 0) api.submitScore(collected);
+      syncHud();
+    },
+    onFx: applyFx
+  });
 
   function playTone(freq, type = 'sine', dur = 0.11, gain = 0.075, slideTo = null, delay = 0) {
     api.audio.playTone(freq, { type, duration: dur, gain, slideTo, delay });
@@ -235,6 +400,10 @@ export function mount(container, api) {
   }
 
   function selectExpedition(expId) {
+    if (session.isGuest()) {
+      session.sendAction('selectExp', { expId });
+      return;
+    }
     clearPendingTimeouts();
     currentExpId = expId;
     state = createGraviTetherState(expId);
@@ -242,15 +411,23 @@ export function mount(container, api) {
     lastTime = 0;
     renderExpeditionButtons();
     syncHud();
+    session.sendFx('selectExp');
+    session.sendSnapshot(buildSnapshot(), { immediate: true });
   }
 
   function handleRestore() {
+    if (session.isGuest()) {
+      session.sendAction('restore');
+      return;
+    }
     const res = restoreCheckpoint(state);
     if (!res.restored) return;
     state = res.state;
     particles = [];
     playTone(170, 'sawtooth', 0.17, 0.08, 80);
     syncHud();
+    session.sendFx('restore');
+    session.sendSnapshot(buildSnapshot(), { immediate: true });
   }
 
   function handleJump(playerKey) {
@@ -259,6 +436,7 @@ export function mount(container, api) {
     state = res.state;
     playTone(res.isBounce ? 280 : 250, 'triangle', 0.11, 0.075, res.isBounce ? 660 : 470);
     spawnParticles(res.x, res.y, res.color, 7, 150);
+    session.sendFx('jump', { x: res.x, y: res.y, color: res.color, isBounce: res.isBounce });
   }
 
   function handlePulse(playerKey) {
@@ -267,6 +445,7 @@ export function mount(container, api) {
     state = res.state;
     playTone(360, 'sine', 0.13, 0.08, 620);
     spawnParticles(res.midX, res.midY, '#fde68a', 10, 160);
+    session.sendFx('pulse', { midX: res.midX, midY: res.midY });
   }
 
   function drawPlayer(player, tag) {
@@ -604,8 +783,35 @@ export function mount(container, api) {
     const dt = Math.min(0.033, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
 
-    const p1Move = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-    const p2Move = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+    if (session.isGuest()) {
+      const ctrl = session.resolve(keys);
+      if (ctrl.localGuestInput) session.syncGuestInput(ctrl.localGuestInput);
+      if (guestTarget) {
+        smoothEntity(state.p1, guestTarget.p1, dt);
+        smoothEntity(state.p2, guestTarget.p2, dt);
+        state.cameraX += (guestTarget.cameraX - state.cameraX) * Math.min(1, dt * 18);
+        state.bannerTimer = Math.max(0, state.bannerTimer - dt);
+        syncHud();
+      }
+      for (const c of state.world.cores) {
+        if (!c.collected) c.phase += 3 * dt;
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 420 * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+      draw();
+      rafId = requestAnimationFrame(tick);
+      return;
+    }
+
+    const ctrl = session.resolve(keys);
+    const p1Move = ctrl.p1Move;
+    const p2Move = ctrl.p2Move;
 
     const step = stepGraviTether(state, { p1Move, p2Move }, dt);
     state = step.state;
@@ -614,32 +820,39 @@ export function mount(container, api) {
     for (const b of events.bounces) {
       playTone(270, 'sine', 0.16, 0.085, 660);
       spawnParticles(b.x, b.y, '#34d399', 10, 175);
+      session.sendFx('bounce', { x: b.x, y: b.y });
     }
     for (const c of events.crumbled) {
       playTone(135, 'sawtooth', 0.14, 0.07, 65);
       spawnParticles(c.x, c.y, '#c084fc', 12, 170);
+      session.sendFx('crumble', { x: c.x, y: c.y });
     }
     if (events.landed) {
       playTone(115, 'sine', 0.07, 0.045);
+      session.sendFx('land');
     }
     for (const core of events.coresCollected) {
       playTone(620, 'triangle', 0.12, 0.08, 920);
       spawnParticles(core.x, core.y, '#fbbf24', 14, 180);
       api.submitScore(getCollectedCoresCount(state));
+      session.sendFx('core', { x: core.x, y: core.y });
     }
     for (const r of events.rescued) {
       playTone(260, 'sine', 0.12, 0.07, 480);
       spawnParticles(r.x, r.y, '#38bdf8', 12, 160);
+      session.sendFx('rescue', { x: r.x, y: r.y });
     }
     if (events.checkpointReached) {
       playTone(523, 'triangle', 0.12, 0.08);
       const tid = setTimeout(() => playTone(659, 'triangle', 0.12, 0.08), 100);
       pendingTimeouts.add(tid);
       spawnParticles(events.checkpointReached.x, events.checkpointReached.y, '#2dd4bf', 16, 200);
+      session.sendFx('checkpoint', { x: events.checkpointReached.x, y: events.checkpointReached.y });
     }
     if (events.restored) {
       particles = [];
       playTone(170, 'sawtooth', 0.17, 0.08, 80);
+      session.sendFx('restore');
     }
     if (events.won) {
       completedExpeditions.add(currentExpId);
@@ -650,6 +863,7 @@ export function mount(container, api) {
       const t2 = setTimeout(() => playTone(784, 'triangle', 0.28, 0.1), 240);
       pendingTimeouts.add(t1);
       pendingTimeouts.add(t2);
+      session.sendFx('won');
     }
 
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -662,6 +876,9 @@ export function mount(container, api) {
     }
 
     syncHud();
+    session.sendSnapshot(buildSnapshot(), {
+      immediate: events.won || events.restored || Boolean(events.checkpointReached)
+    });
     draw();
     rafId = requestAnimationFrame(tick);
   }
@@ -673,25 +890,39 @@ export function mount(container, api) {
   }
 
   function onNextClick() {
+    if (session.isGuest()) {
+      session.sendAction('nextExp');
+      return;
+    }
     const nextExp = getNextExpedition();
     if (nextExp) selectExpedition(nextExp.id);
   }
 
   function onKeyDown(e) {
+    if (isInputFocused(e)) return;
     const code = e.code;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
       e.preventDefault();
     }
     if (!keys[code]) {
-      if (code === 'KeyW') handleJump('p1');
-      if (code === 'ArrowUp') handleJump('p2');
-      if (code === 'KeyS') handlePulse('p1');
-      if (code === 'ArrowDown') handlePulse('p2');
+      const mapped = session.mapKey(code);
+      if (mapped && mapped.action === 'up') {
+        if (session.isGuest()) session.sendAction('jump');
+        else handleJump(mapped.player);
+      }
+      if (mapped && mapped.action === 'down') {
+        if (session.isGuest()) session.sendAction('pulse');
+        else handlePulse(mapped.player);
+      }
       if (code === 'KeyC') handleRestore();
       if (code === 'KeyR') selectExpedition(currentExpId);
       if (code === 'KeyN' && state.gameState === 'won') {
-        const nextExp = getNextExpedition();
-        if (nextExp) selectExpedition(nextExp.id);
+        if (session.isGuest()) {
+          session.sendAction('nextExp');
+        } else {
+          const nextExp = getNextExpedition();
+          if (nextExp) selectExpedition(nextExp.id);
+        }
       }
     }
     keys[code] = true;
@@ -711,19 +942,21 @@ export function mount(container, api) {
     const btn = e.target.closest('button');
     if (!btn) return;
     if (btn.dataset.action === 'jump-p1') {
-      handleJump('p1');
+      if (!session.isGuest()) handleJump('p1');
       return;
     }
     if (btn.dataset.action === 'jump-p2') {
-      handleJump('p2');
+      if (session.isGuest()) session.sendAction('jump');
+      else if (!session.isHost()) handleJump('p2');
       return;
     }
     if (btn.dataset.action === 'pulse-p1') {
-      handlePulse('p1');
+      if (!session.isGuest()) handlePulse('p1');
       return;
     }
     if (btn.dataset.action === 'pulse-p2') {
-      handlePulse('p2');
+      if (session.isGuest()) session.sendAction('pulse');
+      else if (!session.isHost()) handlePulse('p2');
       return;
     }
     if (btn.dataset.key) {
@@ -762,6 +995,7 @@ export function mount(container, api) {
     unmount() {
       if (rafId !== null) cancelAnimationFrame(rafId);
       clearPendingTimeouts();
+      session.destroy();
       activeTouchKeys.clear();
       expBar.removeEventListener('click', onExpClick);
       cpBtn.removeEventListener('click', handleRestore);

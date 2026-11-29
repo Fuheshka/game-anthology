@@ -11,6 +11,7 @@ import {
   stepRopeClimb,
   tryJumpOrPull
 } from './logic.js';
+import { createCoopSession, isInputFocused, smoothEntity } from '../../src/core/coopSession.js';
 
 const STRINGS = {
   ru: {
@@ -169,10 +170,173 @@ export function mount(container, api) {
 
   const keys = {};
   const activeTouchKeys = new Map();
+  let guestTarget = null;
   let particles = [];
   let rafId = null;
   let lastTime = 0;
   const pendingTimeouts = new Set();
+
+  function buildSnapshot() {
+    const dynamicPlatforms = [];
+    for (let i = 0; i < state.platforms.length; i++) {
+      const pl = state.platforms[i];
+      if (pl.type === 'moving' || pl.type === 'crumble') {
+        dynamicPlatforms.push([
+          i,
+          pl.x,
+          pl.y,
+          pl.dx || 0,
+          pl.isBroken ? 1 : 0,
+          pl.brokenTimer || 0,
+          pl.respawnTimer || 0
+        ]);
+      }
+    }
+    return {
+      levelId: currentLevelId,
+      p1: state.p1,
+      p2: state.p2,
+      cameraY: state.cameraY,
+      elapsedTime: state.elapsedTime,
+      failCount: state.failCount,
+      starsCollected: state.starsCollected,
+      maxAltitudeMeters: state.maxAltitudeMeters,
+      worldTime: state.worldTime,
+      activeCheckpointIndex: state.activeCheckpointIndex,
+      gameState: state.gameState,
+      bannerEvent: state.bannerEvent,
+      bannerTimer: state.bannerTimer,
+      completedLevels: [...completedLevels],
+      starsFlags: state.stars.map((s) => (s.collected ? 1 : 0)),
+      cpFlags: state.checkpoints.map((c) => (c.reached ? 1 : 0)),
+      dynamicPlatforms
+    };
+  }
+
+  function applyFx(name, d) {
+    if (name === 'jump') {
+      playTone(d.isBounce ? 280 : 250, 'triangle', 0.12, 0.075, d.isBounce ? 680 : 470);
+      spawnParticles(d.x, d.y, d.color, 7, 150);
+    } else if (name === 'pull') {
+      playTone(390, 'sine', 0.1, 0.065, 580);
+      spawnParticles(d.x, d.y, '#fde68a', 6, 120);
+    } else if (name === 'bounce') {
+      playTone(270, 'sine', 0.16, 0.085, 660);
+      spawnParticles(d.x, d.y, '#34d399', 10, 175);
+    } else if (name === 'crumble') {
+      playTone(130, 'sawtooth', 0.15, 0.07, 65);
+      spawnParticles(d.x, d.y, '#c084fc', 12, 170);
+    } else if (name === 'land') {
+      playTone(115, 'sine', 0.07, 0.045);
+    } else if (name === 'star') {
+      playTone(740, 'triangle', 0.12, 0.08, 1080);
+      spawnParticles(d.x, d.y, '#fbbf24', 14, 190);
+    } else if (name === 'checkpoint') {
+      playTone(523, 'triangle', 0.12, 0.08);
+      const tid = setTimeout(() => playTone(659, 'triangle', 0.12, 0.08), 100);
+      pendingTimeouts.add(tid);
+      spawnParticles(d.x, d.y, '#2dd4bf', 18, 210);
+    } else if (name === 'rollback') {
+      particles = [];
+      playTone(170, 'sawtooth', 0.18, 0.08, 80);
+    } else if (name === 'selectLevel') {
+      particles = [];
+      playTone(440, 'triangle', 0.12, 0.07, 620);
+    } else if (name === 'won') {
+      playTone(523, 'triangle', 0.15, 0.09);
+      const t1 = setTimeout(() => playTone(659, 'triangle', 0.15, 0.09), 120);
+      const t2 = setTimeout(() => playTone(784, 'triangle', 0.28, 0.1), 240);
+      pendingTimeouts.add(t1);
+      pendingTimeouts.add(t2);
+    }
+  }
+
+  const session = createCoopSession(api, {
+    onPeerReady() {
+      session.sendSnapshot(buildSnapshot(), { immediate: true });
+    },
+    onRoleChange(snap) {
+      if (snap.mode === 'local' || snap.role === 'host') {
+        guestTarget = null;
+      }
+    },
+    onAction(name, data) {
+      if (name === 'jump') handleJumpOrPull('p2');
+      else if (name === 'rollback') handleRollback();
+      else if (name === 'restart') selectLevel(currentLevelId);
+      else if (name === 'selectLevel' && data.levelId) selectLevel(data.levelId);
+      else if (name === 'nextLevel') {
+        const nextLvl = getNextLevel();
+        if (nextLvl) selectLevel(nextLvl.id);
+      }
+    },
+    onSnapshot(snap) {
+      let levelSwitched = false;
+      if (snap.levelId && snap.levelId !== currentLevelId) {
+        currentLevelId = snap.levelId;
+        state = createRopeClimbState(currentLevelId);
+        particles = [];
+        guestTarget = null;
+        levelSwitched = true;
+      }
+      if (Array.isArray(snap.completedLevels)) {
+        completedLevels.clear();
+        for (const id of snap.completedLevels) completedLevels.add(id);
+        renderLevelButtons();
+      } else if (levelSwitched) {
+        renderLevelButtons();
+      }
+
+      if (Array.isArray(snap.starsFlags)) {
+        for (let i = 0; i < state.stars.length; i++) {
+          state.stars[i].collected = Boolean(snap.starsFlags[i]);
+        }
+      }
+      if (Array.isArray(snap.cpFlags)) {
+        for (let i = 0; i < state.checkpoints.length; i++) {
+          state.checkpoints[i].reached = Boolean(snap.cpFlags[i]);
+        }
+      }
+      if (Array.isArray(snap.dynamicPlatforms)) {
+        for (const [idx, x, y, dx, isBroken, brokenTimer, respawnTimer] of snap.dynamicPlatforms) {
+          const pl = state.platforms[idx];
+          if (pl) {
+            pl.x = x;
+            pl.y = y;
+            pl.dx = dx;
+            pl.isBroken = Boolean(isBroken);
+            pl.brokenTimer = brokenTimer;
+            pl.respawnTimer = respawnTimer;
+          }
+        }
+      }
+
+      const farJump =
+        !guestTarget ||
+        levelSwitched ||
+        snap.gameState !== state.gameState ||
+        Math.hypot(snap.p1.x - state.p1.x, snap.p1.y - state.p1.y) > 160;
+      if (farJump) {
+        state.p1 = { ...snap.p1 };
+        state.p2 = { ...snap.p2 };
+        state.cameraY = snap.cameraY;
+      }
+      state.elapsedTime = snap.elapsedTime;
+      state.failCount = snap.failCount;
+      state.starsCollected = snap.starsCollected;
+      state.maxAltitudeMeters = snap.maxAltitudeMeters;
+      state.worldTime = snap.worldTime;
+      state.activeCheckpointIndex = snap.activeCheckpointIndex;
+      state.gameState = snap.gameState;
+      state.bannerEvent = snap.bannerEvent;
+      state.bannerTimer = snap.bannerTimer;
+      guestTarget = snap;
+
+      if (state.maxAltitudeMeters > 0) api.submitScore(state.maxAltitudeMeters);
+      syncHud();
+    },
+    onFx: applyFx
+  });
 
   function playTone(freq, type = 'sine', dur = 0.11, gain = 0.075, slideTo = null, delay = 0) {
     api.audio.playTone(freq, { type, duration: dur, gain, slideTo, delay });
@@ -250,6 +414,10 @@ export function mount(container, api) {
   }
 
   function selectLevel(levelId) {
+    if (session.isGuest()) {
+      session.sendAction('selectLevel', { levelId });
+      return;
+    }
     clearPendingTimeouts();
     currentLevelId = levelId;
     state = createRopeClimbState(levelId);
@@ -258,15 +426,23 @@ export function mount(container, api) {
     renderLevelButtons();
     playTone(440, 'triangle', 0.12, 0.07, 620);
     syncHud();
+    session.sendFx('selectLevel');
+    session.sendSnapshot(buildSnapshot(), { immediate: true });
   }
 
   function handleRollback() {
+    if (session.isGuest()) {
+      session.sendAction('rollback');
+      return;
+    }
     const res = loadCheckpoint(state);
     if (!res.rolledBack) return;
     state = res.state;
     particles = [];
     playTone(170, 'sawtooth', 0.18, 0.08, 80);
     syncHud();
+    session.sendFx('rollback');
+    session.sendSnapshot(buildSnapshot(), { immediate: true });
   }
 
   function handleJumpOrPull(playerKey) {
@@ -276,9 +452,11 @@ export function mount(container, api) {
     if (res.action === 'jump') {
       playTone(res.isBounce ? 280 : 250, 'triangle', 0.12, 0.075, res.isBounce ? 680 : 470);
       spawnParticles(res.x, res.y, res.color, 7, 150);
+      session.sendFx('jump', { x: res.x, y: res.y, color: res.color, isBounce: res.isBounce });
     } else if (res.action === 'pull') {
       playTone(390, 'sine', 0.1, 0.065, 580);
       spawnParticles(res.x, res.y, '#fde68a', 6, 120);
+      session.sendFx('pull', { x: res.x, y: res.y });
     }
   }
 
@@ -651,16 +829,49 @@ export function mount(container, api) {
     const dt = Math.min(0.033, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
 
-    const p1Move = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-    const p2Move = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+    if (session.isGuest()) {
+      const ctrl = session.resolve(keys);
+      if (ctrl.localGuestInput) session.syncGuestInput(ctrl.localGuestInput);
+      if (guestTarget) {
+        smoothEntity(state.p1, guestTarget.p1, dt);
+        smoothEntity(state.p2, guestTarget.p2, dt);
+        state.cameraY += (guestTarget.cameraY - state.cameraY) * Math.min(1, dt * 18);
+        state.bannerTimer = Math.max(0, state.bannerTimer - dt);
+        syncHud();
+      }
+      const secIdx = getCurrentSectorIndex(state);
+      const windX = state.level.sectors[secIdx]?.windX ?? 0;
+      if (windX !== 0) {
+        for (const s of windStreaks) {
+          s.x += windX * 2.2 * s.speedMul * dt;
+          if (s.x > CANVAS_WIDTH + 40) s.x = -s.len;
+          if (s.x < -s.len - 40) s.x = CANVAS_WIDTH + 20;
+        }
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 420 * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+      draw();
+      rafId = requestAnimationFrame(tick);
+      return;
+    }
+
+    const ctrl = session.resolve(keys);
+    const p1Move = ctrl.p1Move;
+    const p2Move = ctrl.p2Move;
 
     const step = stepRopeClimb(
       state,
       {
         p1Move,
-        p1Anchor: Boolean(keys.KeyS),
+        p1Anchor: ctrl.p1Down,
         p2Move,
-        p2Anchor: Boolean(keys.ArrowDown)
+        p2Anchor: ctrl.p2Down
       },
       dt
     );
@@ -680,27 +891,33 @@ export function mount(container, api) {
     for (const b of events.bounces) {
       playTone(270, 'sine', 0.16, 0.085, 660);
       spawnParticles(b.x, b.y, '#34d399', 10, 175);
+      session.sendFx('bounce', { x: b.x, y: b.y });
     }
     for (const c of events.crumbled) {
       playTone(130, 'sawtooth', 0.15, 0.07, 65);
       spawnParticles(c.x, c.y, '#c084fc', 12, 170);
+      session.sendFx('crumble', { x: c.x, y: c.y });
     }
     if (events.landed) {
       playTone(115, 'sine', 0.07, 0.045);
+      session.sendFx('land');
     }
     for (const st of events.starsCollected) {
       playTone(740, 'triangle', 0.12, 0.08, 1080);
       spawnParticles(st.x, st.y, '#fbbf24', 14, 190);
+      session.sendFx('star', { x: st.x, y: st.y });
     }
     if (events.checkpointReached) {
       playTone(523, 'triangle', 0.12, 0.08);
       const tid = setTimeout(() => playTone(659, 'triangle', 0.12, 0.08), 100);
       pendingTimeouts.add(tid);
       spawnParticles(events.checkpointReached.x, events.checkpointReached.y, '#2dd4bf', 18, 210);
+      session.sendFx('checkpoint', { x: events.checkpointReached.x, y: events.checkpointReached.y });
     }
     if (events.rolledBack) {
       particles = [];
       playTone(170, 'sawtooth', 0.18, 0.08, 80);
+      session.sendFx('rollback');
     }
     if (state.maxAltitudeMeters > 0) {
       api.submitScore(state.maxAltitudeMeters);
@@ -713,6 +930,7 @@ export function mount(container, api) {
       const t2 = setTimeout(() => playTone(784, 'triangle', 0.28, 0.1), 240);
       pendingTimeouts.add(t1);
       pendingTimeouts.add(t2);
+      session.sendFx('won');
     }
 
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -725,6 +943,9 @@ export function mount(container, api) {
     }
 
     syncHud();
+    session.sendSnapshot(buildSnapshot(), {
+      immediate: events.won || events.rolledBack || Boolean(events.checkpointReached)
+    });
     draw();
     rafId = requestAnimationFrame(tick);
   }
@@ -736,23 +957,35 @@ export function mount(container, api) {
   }
 
   function onNextClick() {
+    if (session.isGuest()) {
+      session.sendAction('nextLevel');
+      return;
+    }
     const nextLvl = getNextLevel();
     if (nextLvl) selectLevel(nextLvl.id);
   }
 
   function onKeyDown(e) {
+    if (isInputFocused(e)) return;
     const code = e.code;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
       e.preventDefault();
     }
     if (!keys[code]) {
-      if (code === 'KeyW') handleJumpOrPull('p1');
-      if (code === 'ArrowUp') handleJumpOrPull('p2');
+      const mapped = session.mapKey(code);
+      if (mapped && mapped.action === 'up') {
+        if (session.isGuest()) session.sendAction('jump');
+        else handleJumpOrPull(mapped.player);
+      }
       if (code === 'KeyC') handleRollback();
       if (code === 'KeyR') selectLevel(currentLevelId);
       if (code === 'KeyN' && state.gameState === 'won') {
-        const nextLvl = getNextLevel();
-        if (nextLvl) selectLevel(nextLvl.id);
+        if (session.isGuest()) {
+          session.sendAction('nextLevel');
+        } else {
+          const nextLvl = getNextLevel();
+          if (nextLvl) selectLevel(nextLvl.id);
+        }
       }
     }
     keys[code] = true;
@@ -772,11 +1005,12 @@ export function mount(container, api) {
     const btn = e.target.closest('button');
     if (!btn) return;
     if (btn.dataset.action === 'jump-p1') {
-      handleJumpOrPull('p1');
+      if (!session.isGuest()) handleJumpOrPull('p1');
       return;
     }
     if (btn.dataset.action === 'jump-p2') {
-      handleJumpOrPull('p2');
+      if (session.isGuest()) session.sendAction('jump');
+      else if (!session.isHost()) handleJumpOrPull('p2');
       return;
     }
     if (btn.dataset.key) {
@@ -815,6 +1049,7 @@ export function mount(container, api) {
     unmount() {
       if (rafId !== null) cancelAnimationFrame(rafId);
       clearPendingTimeouts();
+      session.destroy();
       activeTouchKeys.clear();
       levelBar.removeEventListener('click', onLevelClick);
       cpBtn.removeEventListener('click', handleRollback);

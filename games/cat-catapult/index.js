@@ -11,6 +11,7 @@ import {
   stepCatapult,
   triggerBallJump
 } from './logic.js';
+import { createCoopSession, isInputFocused, smoothEntity } from '../../src/core/coopSession.js';
 
 const STRINGS = {
   ru: {
@@ -119,10 +120,112 @@ export function mount(container, api) {
   const keys = {};
   const activeTouchKeys = new Map();
   let state = createCatapultState();
+  let guestTarget = null;
   let particles = [];
   let rafId = null;
   let lastTime = 0;
   const pendingTimeouts = new Set();
+
+  function buildSnapshot() {
+    return {
+      ball: state.ball,
+      cat: state.cat,
+      targets: state.targets,
+      timeLeft: state.timeLeft,
+      scoreCount: state.scoreCount,
+      gameState: state.gameState,
+      failReasonKey: state.failReasonKey,
+      shakeTimer: state.shakeTimer,
+      launchCooldown: state.launchCooldown
+    };
+  }
+
+  function applyFx(name, d) {
+    if (name === 'jump') {
+      playTone(220, 'triangle', 0.12, 0.08, 420);
+      spawnParticles(d.x, d.y, '#38bdf8', 8, 140);
+    } else if (name === 'fire') {
+      playTone(190, 'sawtooth', 0.14, 0.09, 640);
+      spawnParticles(d.x, d.y, '#f472b6', 14, 220);
+    } else if (name === 'timedOut') {
+      playTone(160, 'sawtooth', 0.45, 0.11, 45);
+      spawnParticles(state.cat.x, state.cat.y, '#f87171', 26, 260);
+    } else if (name === 'ballLanded') {
+      playTone(115, 'sine', 0.08, 0.05);
+    } else if (name === 'bounce') {
+      playTone(260, 'sine', 0.16, 0.09, 640);
+      spawnParticles(d.x, d.y, '#34d399', 10, 170);
+    } else if (name === 'wallHit') {
+      playTone(300, 'triangle', 0.07, 0.06);
+    } else if (name === 'targetHit') {
+      if (d.isBomb) {
+        playTone(135, 'sawtooth', 0.22, 0.1, 60);
+        spawnParticles(d.x, d.y, '#f43f5e', 18, 240);
+      } else {
+        playTone(540 + d.scoreCount * 25, 'triangle', 0.14, 0.09, 860);
+        spawnParticles(d.x, d.y, '#fbbf24', 18, 230);
+        api.submitScore(d.scoreCount);
+      }
+    } else if (name === 'won') {
+      api.submitScore(GOAL_COUNT);
+      playTone(523, 'triangle', 0.14, 0.08);
+      const t1 = setTimeout(() => playTone(659, 'triangle', 0.14, 0.08), 110);
+      const t2 = setTimeout(() => playTone(784, 'triangle', 0.25, 0.09), 220);
+      pendingTimeouts.add(t1);
+      pendingTimeouts.add(t2);
+    } else if (name === 'catCatch') {
+      playTone(360, 'sine', 0.09, 0.07, 520);
+      spawnParticles(d.x, d.y, '#a5f3fc', 8, 120);
+    } else if (name === 'catFloorDrop') {
+      playTone(140, 'sawtooth', 0.15, 0.08, 70);
+      spawnParticles(d.x, d.y, '#fb7185', 10, 150);
+    } else if (name === 'catRecoverJump') {
+      playTone(340, 'triangle', 0.1, 0.07, 500);
+    } else if (name === 'restart') {
+      clearPendingTimeouts();
+      particles = [];
+    }
+  }
+
+  const session = createCoopSession(api, {
+    onPeerReady() {
+      session.sendSnapshot(buildSnapshot(), { immediate: true });
+    },
+    onRoleChange(snap) {
+      if (snap.mode === 'local' || snap.role === 'host') {
+        guestTarget = null;
+      }
+    },
+    onAction(name) {
+      if (name === 'fire') handleFire();
+      else if (name === 'restart') restart();
+    },
+    onSnapshot(snap) {
+      const resetOrMode =
+        !guestTarget ||
+        snap.gameState !== state.gameState ||
+        snap.cat.state !== state.cat.state ||
+        Math.hypot(snap.ball.x - state.ball.x, snap.ball.y - state.ball.y) > 150;
+      if (resetOrMode) {
+        if (snap.gameState === 'playing' && state.gameState !== 'playing') {
+          particles = [];
+        }
+        state = structuredClone(snap);
+      } else {
+        state.targets = snap.targets.map((tg) => ({ ...tg }));
+        state.timeLeft = snap.timeLeft;
+        state.scoreCount = snap.scoreCount;
+        state.gameState = snap.gameState;
+        state.failReasonKey = snap.failReasonKey;
+        state.shakeTimer = snap.shakeTimer;
+        state.launchCooldown = snap.launchCooldown;
+      }
+      guestTarget = snap;
+      if (state.scoreCount > 0) api.submitScore(state.scoreCount);
+      syncHud();
+    },
+    onFx: applyFx
+  });
 
   function playTone(freq, type = 'sine', dur = 0.12, gain = 0.08, slideTo = null, delay = 0) {
     api.audio.playTone(freq, { type, duration: dur, gain, slideTo, delay });
@@ -167,6 +270,7 @@ export function mount(container, api) {
     state = res.state;
     playTone(220, 'triangle', 0.12, 0.08, 420);
     spawnParticles(res.x, res.y, '#38bdf8', 8, 140);
+    session.sendFx('jump', { x: res.x, y: res.y });
   }
 
   function handleFire() {
@@ -175,6 +279,8 @@ export function mount(container, api) {
     state = res.state;
     playTone(190, 'sawtooth', 0.14, 0.09, 640);
     spawnParticles(res.x, res.y, '#f472b6', 14, 220);
+    session.sendFx('fire', { x: res.x, y: res.y });
+    session.sendSnapshot(buildSnapshot(), { immediate: true });
   }
 
   function clearPendingTimeouts() {
@@ -185,11 +291,17 @@ export function mount(container, api) {
   }
 
   function restart() {
+    if (session.isGuest()) {
+      session.sendAction('restart');
+      return;
+    }
     clearPendingTimeouts();
     state = createCatapultState();
     particles = [];
     lastTime = 0;
     syncHud();
+    session.sendFx('restart');
+    session.sendSnapshot(buildSnapshot(), { immediate: true });
   }
 
   function drawAimPreview() {
@@ -424,9 +536,32 @@ export function mount(container, api) {
     const dt = Math.min(0.033, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
 
-    const ballMove = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-    const aimDelta = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
-    const powerDelta = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
+    if (session.isGuest()) {
+      const ctrl = session.resolve(keys);
+      if (ctrl.localGuestInput) session.syncGuestInput(ctrl.localGuestInput);
+      if (guestTarget) {
+        smoothEntity(state.ball, guestTarget.ball, dt);
+        smoothEntity(state.cat, guestTarget.cat, dt);
+        state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+        syncHud();
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 440 * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+      draw();
+      rafId = requestAnimationFrame(tick);
+      return;
+    }
+
+    const ctrl = session.resolve(keys);
+    const ballMove = ctrl.p1Move;
+    const aimDelta = ctrl.p2Move;
+    const powerDelta = (ctrl.p2Up ? 1 : 0) - (ctrl.p2Down ? 1 : 0);
 
     const step = stepCatapult(state, { ballMove, aimDelta, powerDelta }, dt);
     state = step.state;
@@ -435,16 +570,20 @@ export function mount(container, api) {
     if (events.timedOut) {
       playTone(160, 'sawtooth', 0.45, 0.11, 45);
       spawnParticles(state.cat.x, state.cat.y, '#f87171', 26, 260);
+      session.sendFx('timedOut');
     }
     if (events.ballLanded) {
       playTone(115, 'sine', 0.08, 0.05);
+      session.sendFx('ballLanded');
     }
     for (const b of events.bounces) {
       playTone(260, 'sine', 0.16, 0.09, 640);
       spawnParticles(b.x, b.y, '#34d399', 10, 170);
+      session.sendFx('bounce', { x: b.x, y: b.y });
     }
     for (let i = 0; i < events.wallHits; i++) {
       playTone(300, 'triangle', 0.07, 0.06);
+      session.sendFx('wallHit');
     }
     for (const hit of events.targetHits) {
       if (hit.isBomb) {
@@ -455,6 +594,7 @@ export function mount(container, api) {
         spawnParticles(hit.x, hit.y, '#fbbf24', 18, 230);
         api.submitScore(hit.scoreCount);
       }
+      session.sendFx('targetHit', { x: hit.x, y: hit.y, isBomb: hit.isBomb, scoreCount: hit.scoreCount });
     }
     if (events.won) {
       api.submitScore(GOAL_COUNT);
@@ -463,17 +603,21 @@ export function mount(container, api) {
       const t2 = setTimeout(() => playTone(784, 'triangle', 0.25, 0.09), 220);
       pendingTimeouts.add(t1);
       pendingTimeouts.add(t2);
+      session.sendFx('won');
     }
     if (events.catCatch) {
       playTone(360, 'sine', 0.09, 0.07, 520);
       spawnParticles(events.catCatch.x, events.catCatch.y, '#a5f3fc', 8, 120);
+      session.sendFx('catCatch', events.catCatch);
     }
     if (events.catFloorDrop) {
       playTone(140, 'sawtooth', 0.15, 0.08, 70);
       spawnParticles(events.catFloorDrop.x, events.catFloorDrop.y, '#fb7185', 10, 150);
+      session.sendFx('catFloorDrop', events.catFloorDrop);
     }
     if (events.catRecoverJump) {
       playTone(340, 'triangle', 0.1, 0.07, 500);
+      session.sendFx('catRecoverJump');
     }
 
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -486,18 +630,28 @@ export function mount(container, api) {
     }
 
     syncHud();
+    session.sendSnapshot(buildSnapshot(), {
+      immediate: events.won || events.timedOut || events.targetHits.length > 0
+    });
     draw();
     rafId = requestAnimationFrame(tick);
   }
 
   function onKeyDown(e) {
+    if (isInputFocused(e)) return;
     const code = e.code;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
       e.preventDefault();
     }
     if (!keys[code]) {
-      if (code === 'KeyW') handleBallJump();
-      if (code === 'Space' || code === 'Enter') handleFire();
+      const mapped = session.mapKey(code);
+      if (mapped && mapped.player === 'p1' && mapped.action === 'up') {
+        handleBallJump();
+      }
+      if (mapped && mapped.player === 'p2' && mapped.action === 'fire') {
+        if (session.isGuest()) session.sendAction('fire');
+        else handleFire();
+      }
       if (code === 'KeyR') restart();
     }
     keys[code] = true;
@@ -517,11 +671,12 @@ export function mount(container, api) {
     const btn = e.target.closest('button');
     if (!btn) return;
     if (btn.dataset.action === 'jump') {
-      handleBallJump();
+      if (!session.isGuest()) handleBallJump();
       return;
     }
     if (btn.dataset.action === 'fire') {
-      handleFire();
+      if (session.isGuest()) session.sendAction('fire');
+      else if (!session.isHost()) handleFire();
       return;
     }
     if (btn.dataset.key) {
@@ -555,6 +710,7 @@ export function mount(container, api) {
     unmount() {
       if (rafId !== null) cancelAnimationFrame(rafId);
       clearPendingTimeouts();
+      session.destroy();
       activeTouchKeys.clear();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);

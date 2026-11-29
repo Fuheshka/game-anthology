@@ -6,6 +6,7 @@ import {
   tryMove,
   undoMove
 } from './logic.js';
+import { createCoopSession, isInputFocused } from '../../src/core/coopSession.js';
 
 const CANVAS_WIDTH = COLS * TILE;
 const CANVAS_HEIGHT = ROWS * TILE;
@@ -162,8 +163,154 @@ export function mount(container, api) {
     red: { dir: null, timer: 0 },
     blue: { dir: null, timer: 0 }
   };
+  let guestCanUndo = false;
   let rafId = null;
   let lastTime = 0;
+
+  function buildSnapshot({ snapVis = false, teleportedColor = null, teleportedBlocks = [] } = {}) {
+    return {
+      levelIndex: currentLevel,
+      red: state.red,
+      blue: state.blue,
+      blocks: state.blocks,
+      buttonsDown: state.buttonsDown,
+      moves: state.moves,
+      elapsedTime: state.elapsedTime,
+      attempts: state.attempts,
+      status: state.status,
+      deathInfo: state.deathInfo,
+      canUndo: state.history.length > 0,
+      completedLevels: [...completedLevels],
+      snapVis,
+      teleportedColor,
+      teleportedBlocks
+    };
+  }
+
+  function applyFx(name, d) {
+    if (name === 'blocked') {
+      if (d.reason === 'doorClosed') {
+        api.audio.playTone(170, { type: 'square', duration: 0.08, gain: 0.045 });
+        showBanner(t.bannerDoorClosed, '#fbbf24', 1.5);
+      } else if (d.reason === 'wrongDoor') {
+        api.audio.playTone(150, { type: 'square', duration: 0.08, gain: 0.045 });
+        showBanner(t.bannerWrongDoor, '#f472b6', 1.5);
+      }
+    } else if (name === 'moveFx') {
+      if (d.teleported) {
+        spawnParticles(d.x, d.y, '#c084fc', 14, 150);
+        api.audio.playTone(540, { type: 'sine', duration: 0.14, gain: 0.07, slideTo: 880 });
+      } else if (d.pushed) {
+        api.audio.playTone(190, { type: 'triangle', duration: 0.07, gain: 0.06, slideTo: 140 });
+      } else if (!d.died) {
+        api.audio.playTone(d.color === 'red' ? 360 : 420, { type: 'sine', duration: 0.035, gain: 0.03 });
+      }
+      for (const bt of d.blockTeleports ?? []) {
+        spawnParticles(bt.x, bt.y, '#fbbf24', 14, 150);
+        api.audio.playTone(460, { type: 'triangle', duration: 0.14, gain: 0.07, slideTo: 760 });
+      }
+      for (const btnPt of d.buttonSparks ?? []) {
+        api.audio.playScore();
+        spawnParticles(btnPt.x, btnPt.y, '#fbbf24', 10, 120);
+      }
+      if (d.died) {
+        const who = d.color === 'red' ? t.redName : t.blueName;
+        showBanner(t.bannerDead(who), '#fb7185', 1.2);
+        shakeTimer = 0.22;
+        spawnParticles(d.deathX, d.deathY, '#fb3758', 22, 190);
+        api.audio.playLose();
+      }
+      if (d.won) {
+        api.submitScore(completedLevels.size);
+        spawnParticles(state.red.x, state.red.y, '#ff5a5a', 18, 170);
+        spawnParticles(state.blue.x, state.blue.y, '#5aa7ff', 18, 170);
+        api.audio.playWin();
+        const allCleared = completedLevels.size >= LEVELS.length && currentLevel === LEVELS.length - 1;
+        showBanner(
+          allCleared ? t.bannerAllWon : t.bannerLevelWon(currentLevel + 1),
+          '#34d399',
+          4.0
+        );
+      }
+    } else if (name === 'undo') {
+      api.audio.playClick();
+    } else if (name === 'selectLevel') {
+      particles = [];
+      shakeTimer = 0;
+      showBanner(state.subtitle[lang], '#cbd5e1', 2.6);
+    }
+  }
+
+  const session = createCoopSession(api, {
+    onPeerReady() {
+      session.sendSnapshot(buildSnapshot({ snapVis: true }), { immediate: true });
+    },
+    onRoleChange(snap) {
+      if (snap.mode === 'local' || snap.role === 'host') {
+        guestCanUndo = false;
+      }
+    },
+    onAction(name, data) {
+      if (name === 'tmMove') {
+        handleMove('blue', Number(data.dx) || 0, Number(data.dy) || 0);
+      } else if (name === 'undo') {
+        handleUndo();
+      } else if (name === 'restart') {
+        selectLevel(currentLevel, { keepAttempts: true });
+      } else if (name === 'selectLevel' && typeof data.idx === 'number') {
+        selectLevel(data.idx);
+      } else if (name === 'nextLevel') {
+        if (currentLevel < LEVELS.length - 1) selectLevel(currentLevel + 1);
+      }
+    },
+    onSnapshot(snap) {
+      let switched = false;
+      if (typeof snap.levelIndex === 'number' && snap.levelIndex !== currentLevel) {
+        currentLevel = snap.levelIndex;
+        state = createTwoMindsState(currentLevel);
+        particles = [];
+        shakeTimer = 0;
+        switched = true;
+      }
+      if (Array.isArray(snap.completedLevels)) {
+        completedLevels.clear();
+        for (const id of snap.completedLevels) completedLevels.add(id);
+        renderLevelButtons();
+      } else if (switched) {
+        renderLevelButtons();
+      }
+
+      state.red = { ...snap.red };
+      state.blue = { ...snap.blue };
+      state.blocks = snap.blocks.map((b) => ({ ...b }));
+      state.buttonsDown = { ...snap.buttonsDown };
+      state.moves = snap.moves;
+      state.elapsedTime = snap.elapsedTime;
+      state.attempts = snap.attempts;
+      state.status = snap.status;
+      state.deathInfo = snap.deathInfo ? { ...snap.deathInfo } : null;
+      guestCanUndo = Boolean(snap.canUndo);
+
+      if (switched || snap.snapVis) {
+        snapVisuals();
+        if (switched) showBanner(state.subtitle[lang], '#cbd5e1', 2.6);
+      } else {
+        if (snap.teleportedColor === 'red') {
+          visRed.x = state.red.x;
+          visRed.y = state.red.y;
+        } else if (snap.teleportedColor === 'blue') {
+          visBlue.x = state.blue.x;
+          visBlue.y = state.blue.y;
+        }
+        for (const bid of snap.teleportedBlocks ?? []) {
+          const blk = state.blocks.find((b) => b.id === bid);
+          if (blk) visBlocks.set(blk.id, { x: blk.x, y: blk.y });
+        }
+      }
+      syncHud();
+    },
+    onFx: applyFx
+  });
 
   function snapVisuals() {
     visRed = { x: state.red.x, y: state.red.y };
@@ -208,7 +355,8 @@ export function mount(container, api) {
     levelHud.textContent = `${currentLevel + 1} / ${LEVELS.length}`;
     movesHud.textContent = String(state.moves);
     triesHud.textContent = String(state.attempts);
-    undoBtn.disabled = state.history.length === 0 || state.status === 'won';
+    const canUndo = session.isGuest() ? guestCanUndo : state.history.length > 0;
+    undoBtn.disabled = !canUndo || state.status === 'won';
     nextBtn.classList.toggle(
       'is-hidden',
       !(state.status === 'won' && currentLevel < LEVELS.length - 1)
@@ -221,6 +369,10 @@ export function mount(container, api) {
   }
 
   function selectLevel(idx, { keepAttempts = false } = {}) {
+    if (session.isGuest()) {
+      session.sendAction('selectLevel', { idx });
+      return;
+    }
     currentLevel = Math.max(0, Math.min(LEVELS.length - 1, idx));
     const attempts = keepAttempts ? state.attempts + 1 : 1;
     state = createTwoMindsState(currentLevel, { attempts });
@@ -230,9 +382,18 @@ export function mount(container, api) {
     renderLevelButtons();
     showBanner(state.subtitle[lang], '#cbd5e1', 2.6);
     syncHud();
+    session.sendFx('selectLevel');
+    session.sendSnapshot(buildSnapshot({ snapVis: true }), { immediate: true });
   }
 
   function handleMove(color, dx, dy) {
+    if (session.isGuest()) {
+      if (color === 'blue') {
+        session.sendAction('tmMove', { dx, dy });
+      }
+      return;
+    }
+
     const prevButtons = { ...state.buttonsDown };
     const prevBlocks = new Map(state.blocks.map((b) => [b.id, { x: b.x, y: b.y }]));
     const res = tryMove(state, color, dx, dy);
@@ -241,14 +402,19 @@ export function mount(container, api) {
       if (res.blockedReason === 'doorClosed') {
         api.audio.playTone(170, { type: 'square', duration: 0.08, gain: 0.045 });
         showBanner(t.bannerDoorClosed, '#fbbf24', 1.5);
+        session.sendFx('blocked', { reason: 'doorClosed' });
       } else if (res.blockedReason === 'wrongDoor') {
         api.audio.playTone(150, { type: 'square', duration: 0.08, gain: 0.045 });
         showBanner(t.bannerWrongDoor, '#f472b6', 1.5);
+        session.sendFx('blocked', { reason: 'wrongDoor' });
       }
       return;
     }
 
     state = res.state;
+    const teleportedBlocks = [];
+    const blockTeleports = [];
+    const buttonSparks = [];
 
     // Snap interpolated position immediately if teleported so player doesn't streak across the map
     if (res.teleported) {
@@ -269,6 +435,8 @@ export function mount(container, api) {
         const old = prevBlocks.get(b.id);
         if (old && Math.abs(old.x - b.x) + Math.abs(old.y - b.y) > 1) {
           visBlocks.set(b.id, { x: b.x, y: b.y });
+          teleportedBlocks.push(b.id);
+          blockTeleports.push({ x: b.x, y: b.y });
           spawnParticles(b.x, b.y, '#fbbf24', 14, 150);
           api.audio.playTone(460, { type: 'triangle', duration: 0.14, gain: 0.07, slideTo: 760 });
         }
@@ -283,6 +451,7 @@ export function mount(container, api) {
           const cell = state.grid[p.y]?.[p.x];
           if (cell?.type === 'btn' && cell.id === id) {
             spawnParticles(p.x, p.y, '#fbbf24', 10, 120);
+            buttonSparks.push({ x: p.x, y: p.y });
           }
         }
       }
@@ -312,30 +481,71 @@ export function mount(container, api) {
     }
 
     syncHud();
+
+    const targetPos = color === 'red' ? state.red : state.blue;
+    session.sendSnapshot(
+      buildSnapshot({
+        teleportedColor: res.teleported ? color : null,
+        teleportedBlocks
+      }),
+      { immediate: true }
+    );
+    session.sendFx('moveFx', {
+      color,
+      x: targetPos.x,
+      y: targetPos.y,
+      teleported: res.teleported,
+      pushed: res.pushed,
+      died: res.died,
+      deathX: state.deathInfo?.x ?? targetPos.x,
+      deathY: state.deathInfo?.y ?? targetPos.y,
+      won: res.won,
+      blockTeleports,
+      buttonSparks
+    });
   }
 
   function handleUndo() {
+    if (session.isGuest()) {
+      session.sendAction('undo');
+      return;
+    }
     const res = undoMove(state);
     if (!res.undone) return;
     state = res.state;
     snapVisuals();
     api.audio.playClick();
     syncHud();
+    session.sendFx('undo');
+    session.sendSnapshot(buildSnapshot({ snapVis: true }), { immediate: true });
   }
 
   function getActiveDir(color) {
-    if (color === 'red') {
+    const role = session.getRole();
+    const readWasd = () => {
       if (keys.KeyW) return [0, -1];
       if (keys.KeyS) return [0, 1];
       if (keys.KeyA) return [-1, 0];
       if (keys.KeyD) return [1, 0];
       return null;
+    };
+    const readArrows = () => {
+      if (keys.ArrowUp) return [0, -1];
+      if (keys.ArrowDown) return [0, 1];
+      if (keys.ArrowLeft) return [-1, 0];
+      if (keys.ArrowRight) return [1, 0];
+      return null;
+    };
+
+    if (role === 'host') {
+      if (color === 'red') return readArrows() ?? readWasd();
+      return null;
     }
-    if (keys.ArrowUp) return [0, -1];
-    if (keys.ArrowDown) return [0, 1];
-    if (keys.ArrowLeft) return [-1, 0];
-    if (keys.ArrowRight) return [1, 0];
-    return null;
+    if (role === 'guest') {
+      if (color === 'blue') return readArrows() ?? readWasd();
+      return null;
+    }
+    return color === 'red' ? readWasd() : readArrows();
   }
 
   function updatePlayerRepeat(color, dt) {
@@ -669,11 +879,14 @@ export function mount(container, api) {
     updatePlayerRepeat('red', dt);
     updatePlayerRepeat('blue', dt);
 
-    const stepRes = stepTwoMinds(state, dt);
-    state = stepRes.state;
-    if (stepRes.restarted) {
-      snapVisuals();
-      syncHud();
+    if (!session.isGuest()) {
+      const stepRes = stepTwoMinds(state, dt);
+      state = stepRes.state;
+      if (stepRes.restarted) {
+        snapVisuals();
+        syncHud();
+        session.sendSnapshot(buildSnapshot({ snapVis: true }), { immediate: true });
+      }
     }
 
     // Smooth visual interpolation
@@ -705,6 +918,7 @@ export function mount(container, api) {
   }
 
   function onKeyDown(e) {
+    if (isInputFocused(e)) return;
     const code = e.code;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
       e.preventDefault();
@@ -714,23 +928,27 @@ export function mount(container, api) {
     keys[code] = true;
     if (!firstPress) return;
 
-    if (code === 'KeyW') handleMove('red', 0, -1);
-    else if (code === 'KeyS') handleMove('red', 0, 1);
-    else if (code === 'KeyA') handleMove('red', -1, 0);
-    else if (code === 'KeyD') handleMove('red', 1, 0);
-    else if (code === 'ArrowUp') handleMove('blue', 0, -1);
-    else if (code === 'ArrowDown') handleMove('blue', 0, 1);
-    else if (code === 'ArrowLeft') handleMove('blue', -1, 0);
-    else if (code === 'ArrowRight') handleMove('blue', 1, 0);
-    else if (code === 'KeyZ' || code === 'Backspace') {
+    if ((code === 'KeyN' || code === 'Enter') && state.status === 'won') {
+      if (session.isGuest()) {
+        session.sendAction('nextLevel');
+      } else if (currentLevel < LEVELS.length - 1) {
+        selectLevel(currentLevel + 1);
+      }
+      return;
+    }
+
+    const mapped = session.mapKey(code);
+    if (mapped && mapped.action !== 'fire') {
+      const color = mapped.player === 'p1' ? 'red' : 'blue';
+      if (mapped.action === 'up') handleMove(color, 0, -1);
+      else if (mapped.action === 'down') handleMove(color, 0, 1);
+      else if (mapped.action === 'left') handleMove(color, -1, 0);
+      else if (mapped.action === 'right') handleMove(color, 1, 0);
+    } else if (code === 'KeyZ' || code === 'Backspace') {
       e.preventDefault();
       handleUndo();
     } else if (code === 'KeyR') {
       selectLevel(currentLevel, { keepAttempts: true });
-    } else if ((code === 'KeyN' || code === 'Enter') && state.status === 'won') {
-      if (currentLevel < LEVELS.length - 1) {
-        selectLevel(currentLevel + 1);
-      }
     }
   }
 
@@ -752,6 +970,10 @@ export function mount(container, api) {
   }
 
   function onNextClick() {
+    if (session.isGuest()) {
+      session.sendAction('nextLevel');
+      return;
+    }
     if (currentLevel < LEVELS.length - 1) {
       api.audio.playClick();
       selectLevel(currentLevel + 1);
@@ -772,6 +994,7 @@ export function mount(container, api) {
     }
     if (btn.dataset.move) {
       const [color, dxStr, dyStr] = btn.dataset.move.split(':');
+      if (session.isHost() && color === 'blue') return;
       const dx = Number(dxStr);
       const dy = Number(dyStr);
       handleMove(color, dx, dy);
@@ -804,6 +1027,7 @@ export function mount(container, api) {
     },
     unmount() {
       if (rafId !== null) cancelAnimationFrame(rafId);
+      session.destroy();
       activeTouchMoves.clear();
       levelBar.removeEventListener('click', onLevelBarClick);
       undoBtn.removeEventListener('click', handleUndo);

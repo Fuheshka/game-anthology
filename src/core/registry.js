@@ -11,8 +11,8 @@ export const GAMES = [
     scoreMode: 'max',
     scoreUnit: { ru: 'м', en: 'm' },
     format: {
-      ru: '2P клавиатура / тач',
-      en: '2P keyboard / touch'
+      ru: '2P 1 экран / онлайн',
+      en: '2P local / online'
     },
     title: {
       ru: 'Неси, не урони!',
@@ -37,8 +37,8 @@ export const GAMES = [
     scoreMode: 'max',
     scoreUnit: { ru: 'цел.', en: 'hits' },
     format: {
-      ru: '2P клавиатура / тач',
-      en: '2P keyboard / touch'
+      ru: '2P 1 экран / онлайн',
+      en: '2P local / online'
     },
     title: {
       ru: 'Котопульта на шаре',

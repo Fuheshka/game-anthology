@@ -5,7 +5,8 @@
  * @returns {{ view: 'catalog' | 'game', gameId: string | null }}
  */
 export function parseRoute(hash = '') {
-  const clean = String(hash).replace(/^#/, '').replace(/^\/+|\/+$/g, '');
+  const withoutQuery = String(hash).split('?')[0];
+  const clean = withoutQuery.replace(/^#/, '').replace(/^\/+|\/+$/g, '');
   if (!clean) {
     return { view: 'catalog', gameId: null };
   }
@@ -17,10 +18,30 @@ export function parseRoute(hash = '') {
 }
 
 /**
- * Builds the canonical hash URL for a game.
+ * Extracts an optional ?room=<code> query parameter from a hash URL.
+ * @param {string} [hash]
+ * @returns {string | null}
+ */
+export function parseRoomFromHash(hash = '') {
+  const qIdx = String(hash).indexOf('?');
+  if (qIdx === -1) return null;
+  const params = new URLSearchParams(String(hash).slice(qIdx + 1));
+  const raw = params.get('room');
+  if (!raw) return null;
+  const cleaned = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+  return cleaned || null;
+}
+
+/**
+ * Builds the canonical hash URL for a game, optionally including a room invite code.
  * @param {string} gameId
+ * @param {{ room?: string }} [opts]
  * @returns {string}
  */
-export function buildGameHash(gameId) {
-  return `#/game/${encodeURIComponent(gameId)}`;
+export function buildGameHash(gameId, opts = {}) {
+  const base = `#/game/${encodeURIComponent(gameId)}`;
+  if (opts && opts.room) {
+    return `${base}?room=${encodeURIComponent(opts.room)}`;
+  }
+  return base;
 }

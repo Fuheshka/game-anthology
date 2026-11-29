@@ -9,6 +9,7 @@ import {
   stepDontDrop,
   tryJump
 } from './logic.js';
+import { createCoopSession, isInputFocused, smoothEntity } from '../../src/core/coopSession.js';
 
 const STRINGS = {
   ru: {
@@ -104,10 +105,91 @@ export function mount(container, api) {
 
   const keys = {};
   let state = createDontDropState();
+  let guestTarget = null;
   let particles = [];
   let rafId = null;
   let lastTime = 0;
   const pendingTimeouts = new Set();
+
+  function buildSnapshot() {
+    return {
+      p1: state.p1,
+      p2: state.p2,
+      cargo: state.cargo,
+      cameraX: state.cameraX,
+      gameState: state.gameState,
+      shakeTime: state.shakeTime,
+      waterSlosh: state.waterSlosh,
+      reasonKey: state.reasonKey
+    };
+  }
+
+  function applyFx(name, d) {
+    if (name === 'jump') {
+      playTone(260, 'triangle', 0.11, 0.07, 460);
+      spawnParticles(d.x, d.y, d.color, 6);
+    } else if (name === 'bounce') {
+      playTone(220, 'sine', 0.18, 0.09, 620);
+      spawnParticles(d.x, d.y, '#34d399', 10, 180);
+    } else if (name === 'land') {
+      playTone(110, 'sine', 0.08, 0.05);
+    } else if (name === 'impact') {
+      playTone(130, 'sawtooth', 0.18, 0.09, 55);
+      spawnParticles(d.x, d.y, '#38bdf8', 12, 200);
+      if (d.fatal) {
+        playTone(180, 'sawtooth', 0.45, 0.11, 45);
+        spawnParticles(d.x, d.y, '#f87171', 26, 260);
+      }
+    } else if (name === 'won') {
+      api.submitScore(FINISH_X);
+      playTone(523, 'triangle', 0.14, 0.08);
+      const t1 = setTimeout(() => playTone(659, 'triangle', 0.14, 0.08), 110);
+      const t2 = setTimeout(() => playTone(784, 'triangle', 0.25, 0.09), 220);
+      pendingTimeouts.add(t1);
+      pendingTimeouts.add(t2);
+    } else if (name === 'restart') {
+      clearPendingTimeouts();
+      particles = [];
+    }
+  }
+
+  const session = createCoopSession(api, {
+    onPeerReady() {
+      session.sendSnapshot(buildSnapshot(), { immediate: true });
+    },
+    onRoleChange(snap) {
+      if (snap.mode === 'local' || snap.role === 'host') {
+        guestTarget = null;
+      }
+    },
+    onAction(name) {
+      if (name === 'jump') handleJump('p2');
+      else if (name === 'restart') restart();
+    },
+    onSnapshot(snap) {
+      const resetOrFar =
+        !guestTarget ||
+        snap.gameState !== state.gameState ||
+        Math.hypot(snap.p1.x - state.p1.x, snap.p1.y - state.p1.y) > 140;
+      if (resetOrFar) {
+        if (snap.gameState === 'playing' && state.gameState !== 'playing') {
+          particles = [];
+        }
+        state = structuredClone(snap);
+      } else {
+        state.cargo = { ...snap.cargo };
+        state.gameState = snap.gameState;
+        state.shakeTime = snap.shakeTime;
+        state.waterSlosh = snap.waterSlosh;
+        state.reasonKey = snap.reasonKey;
+      }
+      guestTarget = snap;
+      const dist = getDistanceProgress(state);
+      if (dist > 0) api.submitScore(dist);
+      syncHud();
+    },
+    onFx: applyFx
+  });
 
   function playTone(freq, type = 'sine', duration = 0.12, gain = 0.08, slideTo = null, delay = 0) {
     api.audio.playTone(freq, { type, duration, gain, slideTo, delay });
@@ -156,6 +238,7 @@ export function mount(container, api) {
     state = res.state;
     playTone(260, 'triangle', 0.11, 0.07, 460);
     spawnParticles(res.x, res.y, res.color, 6);
+    session.sendFx('jump', { x: res.x, y: res.y, color: res.color });
   }
 
   function clearPendingTimeouts() {
@@ -166,11 +249,17 @@ export function mount(container, api) {
   }
 
   function restart() {
+    if (session.isGuest()) {
+      session.sendAction('restart');
+      return;
+    }
     clearPendingTimeouts();
     state = createDontDropState();
     particles = [];
     lastTime = 0;
     syncHud();
+    session.sendFx('restart');
+    session.sendSnapshot(buildSnapshot(), { immediate: true });
   }
 
   function updateParticles(dt) {
@@ -386,18 +475,35 @@ export function mount(container, api) {
     const dt = Math.min(0.033, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
 
+    if (session.isGuest()) {
+      const ctrl = session.resolve(keys);
+      if (ctrl.localGuestInput) session.syncGuestInput(ctrl.localGuestInput);
+      if (guestTarget) {
+        smoothEntity(state.p1, guestTarget.p1, dt);
+        smoothEntity(state.p2, guestTarget.p2, dt);
+        state.cameraX += (guestTarget.cameraX - state.cameraX) * Math.min(1, dt * 18);
+        state.shakeTime = Math.max(0, state.shakeTime - dt);
+        syncHud();
+      }
+      updateParticles(dt);
+      draw();
+      rafId = requestAnimationFrame(tick);
+      return;
+    }
+
     if (state.gameState === 'playing') {
-      const p1Move = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-      const p2Move = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+      const { p1Move, p2Move } = session.resolve(keys);
       const step = stepDontDrop(state, { p1Move, p2Move }, dt);
       state = step.state;
 
       for (const b of step.events.bounces) {
         playTone(220, 'sine', 0.18, 0.09, 620);
         spawnParticles(b.x, b.y, '#34d399', 10, 180);
+        session.sendFx('bounce', { x: b.x, y: b.y });
       }
       for (const _l of step.events.landings) {
         playTone(110, 'sine', 0.08, 0.05);
+        session.sendFx('land');
       }
       for (const imp of step.events.impacts) {
         playTone(130, 'sawtooth', 0.18, 0.09, 55);
@@ -406,6 +512,7 @@ export function mount(container, api) {
           playTone(180, 'sawtooth', 0.45, 0.11, 45);
           spawnParticles(imp.x, imp.y, '#f87171', 26, 260);
         }
+        session.sendFx('impact', { x: imp.x, y: imp.y, fatal: imp.fatal });
       }
 
       const dist = getDistanceProgress(state);
@@ -420,9 +527,13 @@ export function mount(container, api) {
         const t2 = setTimeout(() => playTone(784, 'triangle', 0.25, 0.09), 220);
         pendingTimeouts.add(t1);
         pendingTimeouts.add(t2);
+        session.sendFx('won');
       }
 
       syncHud();
+      session.sendSnapshot(buildSnapshot(), {
+        immediate: step.events.won || step.events.impacts.some((i) => i.fatal)
+      });
     }
 
     updateParticles(dt);
@@ -431,13 +542,17 @@ export function mount(container, api) {
   }
 
   function onKeyDown(e) {
+    if (isInputFocused(e)) return;
     const code = e.code;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
       e.preventDefault();
     }
     if (!keys[code]) {
-      if (code === 'KeyW') handleJump('p1');
-      if (code === 'ArrowUp') handleJump('p2');
+      const mapped = session.mapKey(code);
+      if (mapped && mapped.action === 'up') {
+        if (session.isGuest()) session.sendAction('jump');
+        else handleJump(mapped.player);
+      }
       if (code === 'KeyR') restart();
     }
     keys[code] = true;
@@ -459,7 +574,11 @@ export function mount(container, api) {
     const btn = e.target.closest('button');
     if (!btn) return;
     if (btn.dataset.jump) {
-      handleJump(btn.dataset.jump);
+      if (session.isGuest()) {
+        if (btn.dataset.jump === 'p2') session.sendAction('jump');
+      } else if (!session.isHost() || btn.dataset.jump === 'p1') {
+        handleJump(btn.dataset.jump);
+      }
       return;
     }
     if (btn.dataset.key) {
@@ -493,6 +612,7 @@ export function mount(container, api) {
     unmount() {
       if (rafId !== null) cancelAnimationFrame(rafId);
       clearPendingTimeouts();
+      session.destroy();
       activeTouchKeys.clear();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);

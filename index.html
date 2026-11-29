@@ -52,7 +52,7 @@
             <div class="shelf-title-block">
               <h1 data-i18n="appTitle">Игры на двоих</h1>
               <p class="shelf-subtitle" data-i18n="appSubtitle">
-                Локальные мини-игры для двоих на одном экране: общая клавиатура, hotseat и тач
+                Мини-игры для двоих: на одной клавиатуре, по тачу или онлайн на двух устройствах
               </p>
             </div>
             <div class="shelf-counter">
@@ -90,6 +90,24 @@
             </div>
 
             <div class="stage-hud">
+              <div class="play-mode-switch" role="group" data-role="mode-switch">
+                <button
+                  type="button"
+                  class="btn btn-pill is-active"
+                  data-play-mode="local"
+                  data-i18n="modeLocal"
+                >
+                  Одна клавиатура
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-pill"
+                  data-play-mode="online"
+                  data-i18n="modeOnline"
+                >
+                  Онлайн
+                </button>
+              </div>
               <div class="lcd-box">
                 <span class="lcd-label" data-role="hud-score-label">Счёт</span>
                 <strong class="lcd-value" data-role="hud-score-value">0</strong>
@@ -108,6 +126,8 @@
               </button>
             </div>
           </div>
+
+          <section class="online-panel is-hidden" data-role="online-panel"></section>
 
           <div class="console-well">
             <div class="game-mount" data-role="game-mount"></div>
