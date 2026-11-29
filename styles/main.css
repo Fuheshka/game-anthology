@@ -633,6 +633,65 @@ input {
   touch-action: none;
 }
 
+/* Two Minds (two-minds) */
+.tm-shell {
+  width: min(760px, 100%);
+}
+
+.tm-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 750 / 500;
+  background: #121620;
+  touch-action: none;
+}
+
+.tm-red-accent {
+  color: #ff5a5a;
+  font-weight: 700;
+}
+
+.tm-blue-accent {
+  color: #5aa7ff;
+  font-weight: 700;
+}
+
+.tm-touch-dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(2, 40px);
+  gap: 5px;
+}
+
+.tm-touch-dpad .dd-touch-btn {
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+}
+
+.tm-dpad-up { grid-column: 2; grid-row: 1; }
+.tm-dpad-left { grid-column: 1; grid-row: 2; }
+.tm-dpad-down { grid-column: 2; grid-row: 2; }
+.tm-dpad-right { grid-column: 3; grid-row: 2; }
+
+.tm-touch-mid {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+
+.dd-touch-btn.is-tm-red {
+  border-color: rgba(255, 90, 90, 0.55);
+  color: #fda4af;
+}
+
+.dd-touch-btn.is-tm-blue {
+  border-color: rgba(90, 167, 255, 0.55);
+  color: #bae6fd;
+}
+
 .dd-touch-bar {
   display: none;
   justify-content: space-between;

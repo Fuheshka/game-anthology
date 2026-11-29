@@ -31,6 +31,7 @@ test('getGameById returns matching game or null', () => {
   assert.equal(getGameById('cat-catapult')?.id, 'cat-catapult');
   assert.equal(getGameById('rope-climb')?.id, 'rope-climb');
   assert.equal(getGameById('gravi-tether')?.id, 'gravi-tether');
+  assert.equal(getGameById('two-minds')?.id, 'two-minds');
   assert.equal(getGameById('nonexistent'), null);
 });
 

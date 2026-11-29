@@ -53,6 +53,19 @@ import {
   triggerBalancePulse,
   tryJump as tryExpJump
 } from '../games/dont-drop-expedition/logic.js';
+import {
+  COLS as TM_COLS,
+  LEVELS as TM_LEVELS,
+  ROWS as TM_ROWS
+} from '../games/two-minds/levels.js';
+import {
+  DEATH_RESET_DELAY as TM_DEATH_RESET_DELAY,
+  createTwoMindsState,
+  isDoorOpen,
+  stepTwoMinds,
+  tryMove as tryTmMove,
+  undoMove as undoTmMove
+} from '../games/two-minds/logic.js';
 
 test('dont-drop players settle on start platform, jump, and enforce plank max distance', () => {
   let state = createDontDropState();
@@ -391,4 +404,134 @@ test('dont-drop-expedition handles jump, balance pulse, player crossing, pit dea
   assert.equal(winStep.state.gameState, 'won');
   assert.equal(winStep.events.won, true);
   assert.equal(getExpDistanceProgress(winStep.state), EXP_FINISH_X);
+});
+
+test('two-minds parses 5 valid levels, enforces doors, teleports, spikes, and undo', () => {
+  assert.equal(TM_LEVELS.length, 5);
+  for (let i = 0; i < TM_LEVELS.length; i++) {
+    const st = createTwoMindsState(i);
+    assert.equal(st.cols, TM_COLS);
+    assert.equal(st.rows, TM_ROWS);
+    assert.ok(st.blocks.length >= 1);
+  }
+
+  // Closed door blocks entry; wrong player cannot enter partner door
+  let s0 = createTwoMindsState(0);
+  s0.red = { ...s0.red, x: 1, y: 7 };
+  const closedRes = tryTmMove(s0, 'red', 0, 1);
+  assert.equal(closedRes.moved, false);
+  assert.equal(closedRes.blockedReason, 'doorClosed');
+
+  s0.blue = { ...s0.blue, x: 12, y: 7 };
+  const closedBlueRes = tryTmMove(s0, 'blue', 0, 1);
+  assert.equal(closedBlueRes.moved, false);
+  assert.equal(closedBlueRes.blockedReason, 'doorClosed');
+
+  // Button 3 opens r, b, and shared door D
+  const sharedDoor = { type: 'door', need: 'both' };
+  assert.equal(isDoorOpen(sharedDoor, {}, new Set(['3'])), false);
+  assert.equal(isDoorOpen(sharedDoor, { 3: true }, new Set(['3'])), true);
+
+  // Spikes trigger death and auto-reset after DEATH_RESET_DELAY; undo recovers prior state
+  let s2 = createTwoMindsState(2);
+  // Move Red right 3 onto spike (4,1)
+  s2 = tryTmMove(s2, 'red', 1, 0).state;
+  s2 = tryTmMove(s2, 'red', 1, 0).state;
+  const spikeStep = tryTmMove(s2, 'red', 1, 0);
+  assert.equal(spikeStep.died, true);
+  assert.equal(spikeStep.state.status, 'dead');
+
+  // Undo rescues before reset
+  const undone = undoTmMove(spikeStep.state);
+  assert.equal(undone.undone, true);
+  assert.equal(undone.state.status, 'playing');
+  assert.equal(undone.state.red.x, 3);
+
+  // Auto-reset increments attempts
+  let deadState = spikeStep.state;
+  for (let i = 0; i < 10; i++) {
+    deadState = stepTwoMinds(deadState, 0.1).state;
+  }
+  assert.equal(deadState.status, 'playing');
+  assert.equal(deadState.attempts, 2);
+  assert.equal(deadState.red.x, 1);
+});
+
+test('two-minds all 5 levels are solvable end-to-end', () => {
+  function play(levelIdx, seq) {
+    let s = createTwoMindsState(levelIdx);
+    for (const [color, dx, dy, n = 1] of seq) {
+      for (let k = 0; k < n; k++) {
+        const res = tryTmMove(s, color, dx, dy);
+        assert.equal(res.moved, true, `Level ${levelIdx} blocked: ${res.blockedReason}`);
+        assert.equal(res.died, false, `Level ${levelIdx} died unexpectedly`);
+        s = res.state;
+      }
+    }
+    assert.equal(s.status, 'won', `Level ${levelIdx} did not reach won state`);
+    return s;
+  }
+
+  // Level 1: Buttons & Doors
+  play(0, [
+    ['red', 1, 0, 2], ['red', 0, 1, 2],
+    ['blue', 0, -1, 7], ['blue', -1, 0, 3], ['blue', 0, 1, 2],
+    ['red', -1, 0, 2], ['red', 0, 1, 5],
+    ['blue', 1, 0, 2], ['blue', 0, 1, 5]
+  ]);
+
+  // Level 2: Crates & Teleports
+  play(1, [
+    ['red', 0, 1, 3], ['red', 1, 0, 2], ['red', 0, -1, 1],
+    ['red', -1, 0, 1], ['red', 0, -1, 1], ['red', 1, 0, 1],
+    ['red', -1, 0, 2], ['red', 0, 1, 3], ['red', 1, 0, 1],
+    ['red', 0, -1, 1], ['red', 1, 0, 1], ['red', 0, 1, 1],
+    ['red', -1, 0, 2], ['red', 0, 1, 3],
+    ['blue', 0, -1, 7], ['blue', -1, 0, 4], ['blue', 0, 1, 1],
+    ['blue', 1, 0, 1], ['blue', -1, 0, 1],
+    ['blue', 0, 1, 3], ['blue', -1, 0, 1], ['blue', 0, 1, 1], ['blue', 1, 0, 1],
+    ['blue', 0, -1, 1], ['blue', 1, 0, 3], ['blue', 0, 1, 3]
+  ]);
+
+  // Level 3: Spikes & Sync
+  play(2, [
+    ['red', 0, 1, 6], ['red', 1, 0, 5], ['red', 0, -1, 4], ['red', -1, 0, 3],
+    ['red', 0, -1, 1], ['red', -1, 0, 1], ['red', 0, 1, 2],
+    ['red', 1, 0, 1], ['red', 0, -1, 1], ['red', 1, 0, 3], ['red', 0, -1, 2],
+    ['red', 1, 0, 1], ['red', 0, 1, 5],
+    ['red', -1, 0, 1], ['red', 0, 1, 1], ['red', -1, 0, 5], ['red', 0, 1, 1],
+    ['blue', 0, -1, 7], ['blue', -1, 0, 1], ['blue', 0, 1, 1],
+    ['blue', 1, 0, 1], ['blue', -1, 0, 1],
+    ['blue', 0, 1, 2],
+    ['blue', 1, 0, 1], ['blue', 0, 1, 4], ['blue', -1, 0, 1]
+  ]);
+
+  // Level 4: Shared Door D
+  play(3, [
+    ['red', 1, 0, 1], ['red', 0, 1, 1], ['red', 1, 0, 1],
+    ['red', 0, -1, 1], ['red', 1, 0, 1], ['red', 0, 1, 4],
+    ['red', 1, 0, 1], ['red', 0, 1, 1], ['red', -1, 0, 1], ['red', 1, 0, 1],
+    ['blue', 0, -1, 7], ['blue', -1, 0, 1], ['blue', 0, 1, 1],
+    ['blue', -1, 0, 1], ['blue', 1, 0, 1],
+    ['blue', 0, 1, 3], ['blue', 1, 0, 1], ['blue', 0, 1, 1], ['blue', -1, 0, 2],
+    ['red', -1, 0, 2],
+    ['red', 0, 1, 5], ['red', -1, 0, 1], ['red', 0, 1, 1], ['red', -1, 0, 2], ['red', 0, -1, 4],
+    ['blue', 0, 1, 2], ['blue', -1, 0, 2], ['blue', 0, -1, 4]
+  ]);
+
+  // Level 5: Final Trial
+  play(4, [
+    ['blue', 0, -1, 6], ['blue', -1, 0, 1],
+    ['red', 0, 1, 4], ['red', 1, 0, 4], ['red', 0, -1, 1], ['red', 1, 0, 3],
+    ['red', 0, -1, 1], ['red', 1, 0, 1], ['red', 0, 1, 3],
+    ['red', -1, 0, 1], ['red', 0, 1, 1], ['red', 1, 0, 3],
+    ['red', 0, 1, 1], ['red', 1, 0, 1], ['red', 0, -1, 2],
+    ['red', 1, 0, 1], ['red', 0, -1, 1], ['red', -1, 0, 1],
+    ['blue', -1, 0, 1], ['blue', 0, -1, 1], ['blue', -1, 0, 1], ['blue', 0, 1, 2],
+    ['red', 0, -1, 1], ['red', -1, 0, 6], ['red', 0, 1, 1], ['red', -1, 0, 1], ['red', 0, -1, 1],
+    ['red', 1, 0, 1], ['red', 0, -1, 1], ['red', -1, 0, 2],
+    ['red', 1, 0, 1], ['red', 0, 1, 1], ['red', 1, 0, 3],
+    ['blue', 0, 1, 5], ['blue', 1, 0, 4],
+    ['red', 1, 0, 1], ['red', 0, -1, 3], ['red', 1, 0, 3], ['red', -1, 0, 1], ['red', 0, 1, 1]
+  ]);
 });

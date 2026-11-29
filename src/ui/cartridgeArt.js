@@ -117,6 +117,30 @@ export function renderCartridgeSvg(game) {
     `;
   }
 
+  if (game.id === 'two-minds') {
+    return `
+      <svg viewBox="0 0 240 120" class="cart-svg" aria-hidden="true">
+        <rect width="240" height="120" rx="8" fill="#0e1116" />
+        <rect x="114" y="10" width="12" height="100" rx="2" fill="#283044" />
+        <rect x="18" y="82" width="24" height="24" rx="4" fill="#3b151c" stroke="#ff5a5a" stroke-width="2" />
+        <rect x="198" y="82" width="24" height="24" rx="4" fill="#152744" stroke="#5aa7ff" stroke-width="2" />
+        <rect x="52" y="34" width="24" height="24" rx="3" fill="#b88246" stroke="#fde047" stroke-width="1.8" />
+        <line x1="56" y1="38" x2="72" y2="54" stroke="#6b4720" stroke-width="2" />
+        <line x1="72" y1="38" x2="56" y2="54" stroke="#6b4720" stroke-width="2" />
+        <rect x="52" y="64" width="24" height="6" rx="2" fill="#fbbf24" />
+        <circle cx="94" cy="34" r="11" fill="rgba(168,85,247,0.35)" stroke="#c084fc" stroke-width="2" stroke-dasharray="4 3" />
+        <circle cx="146" cy="34" r="11" fill="rgba(168,85,247,0.35)" stroke="#c084fc" stroke-width="2" stroke-dasharray="4 3" />
+        <circle cx="46" cy="86" r="12" fill="#ff5a5a" stroke="#fda4af" stroke-width="2" />
+        <circle cx="42" cy="84" r="2" fill="#ffffff" />
+        <circle cx="50" cy="84" r="2" fill="#ffffff" />
+        <circle cx="176" cy="86" r="12" fill="#5aa7ff" stroke="#bae6fd" stroke-width="2" />
+        <circle cx="172" cy="84" r="2" fill="#ffffff" />
+        <circle cx="180" cy="84" r="2" fill="#ffffff" />
+        <polygon points="154,78 160,64 166,78" fill="#fb3758" />
+      </svg>
+    `;
+  }
+
   return `
     <svg viewBox="0 0 240 120" class="cart-svg" aria-hidden="true">
       <rect width="240" height="120" rx="8" fill="#0e1116" />

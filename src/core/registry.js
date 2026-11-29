@@ -130,6 +130,32 @@ export const GAMES = [
       ru: 'И1: A/D, W прыжок, S баланс · И2: ←/→, ↑ прыжок, ↓ баланс · C чекпоинт · R рестарт.',
       en: 'P1: A/D, W jump, S balance · P2: ←/→, ↑ jump, ↓ balance · C checkpoint · R restart.'
     }
+  },
+  {
+    id: 'two-minds',
+    mode: 'module',
+    entry: './games/two-minds/index.js',
+    genre: 'coop',
+    players: 2,
+    accent: '#a855f7',
+    scoreMode: 'max',
+    scoreUnit: { ru: 'ур.', en: 'lvl' },
+    format: {
+      ru: '5 уровней · 2P пазл',
+      en: '5 levels · 2P puzzle'
+    },
+    title: {
+      ru: 'Два разума',
+      en: 'Two Minds'
+    },
+    description: {
+      ru: 'Кооперативная головоломка на двоих через 5 комнат: толкайте ящики на кнопки 1/2/3, переправляйтесь через телепорты, обходите шипы и откройте двери.',
+      en: 'Co-op grid puzzle across 5 chambers: push crates onto buttons 1/2/3, warp through teleporters, dodge spikes, and unlock the exit doors together.'
+    },
+    controls: {
+      ru: 'Красный: W A S D · Синий: ← ↑ → ↓ · Z отмена хода · R рестарт.',
+      en: 'Red: W A S D · Blue: ← ↑ → ↓ · Z undo · R restart.'
+    }
   }
 ];
 
