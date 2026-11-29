@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Игры на двоих — Two-Player Anthology</title>
+    <meta
+      name="description"
+      content="Одностраничная антология локальных браузерных игр для двоих на одном экране"
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316181d'/%3E%3Crect x='5' y='6' width='22' height='20' rx='3' fill='%231f232b' stroke='%23f59e0b' stroke-width='2'/%3E%3Crect x='9' y='10' width='14' height='8' rx='1.5' fill='%2338bdf8'/%3E%3Ccircle cx='11' cy='22' r='2' fill='%2360a5fa'/%3E%3Ccircle cx='21' cy='22' r='2' fill='%23f472b6'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./styles/main.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#/" data-role="brand-link">
+          <span class="brand-led" aria-hidden="true"></span>
+          <span class="brand-name" data-i18n="appTitle">Игры на двоих</span>
+        </a>
+
+        <div class="topbar-actions">
+          <button
+            type="button"
+            class="btn btn-ghost is-hidden"
+            data-role="back-btn"
+            data-i18n="backToCatalog"
+          >
+            К списку игр
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost"
+            data-role="sound-btn"
+            aria-pressed="false"
+          >
+            Звук вкл
+          </button>
+          <button type="button" class="btn btn-ghost" data-role="lang-btn">
+            RU / EN
+          </button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="catalog-view" data-view="catalog">
+          <div class="shelf-header">
+            <div class="shelf-title-block">
+              <h1 data-i18n="appTitle">Игры на двоих</h1>
+              <p class="shelf-subtitle" data-i18n="appSubtitle">
+                Локальные мини-игры для двоих на одном экране: общая клавиатура, hotseat и тач
+              </p>
+            </div>
+            <div class="shelf-counter">
+              <span data-i18n="gamesCount">Игр на полке</span>
+              <strong data-role="games-count">0</strong>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <input
+              type="search"
+              class="search-input"
+              data-role="search-input"
+              autocomplete="off"
+              placeholder="Найти игру для двоих..."
+            />
+            <div class="genre-tabs" role="tablist" data-role="genre-tabs"></div>
+          </div>
+
+          <div class="cartridge-grid" data-role="catalog-grid"></div>
+
+          <div class="empty-state is-hidden" data-role="empty-state">
+            <p data-i18n="emptySearch"></p>
+            <button type="button" class="btn btn-primary" data-role="reset-filters">
+              Сбросить фильтр
+            </button>
+          </div>
+        </section>
+
+        <section class="stage-view is-hidden" data-view="game">
+          <div class="stage-header">
+            <div class="stage-title-group">
+              <h2 data-role="stage-title">Game</h2>
+              <span class="stage-status" data-role="stage-status"></span>
+            </div>
+
+            <div class="stage-hud">
+              <div class="lcd-box">
+                <span class="lcd-label" data-role="hud-score-label">Счёт</span>
+                <strong class="lcd-value" data-role="hud-score-value">0</strong>
+              </div>
+              <div class="lcd-box">
+                <span class="lcd-label" data-role="hud-best-label">Рекорд</span>
+                <strong class="lcd-value" data-role="hud-best-value">—</strong>
+              </div>
+              <button
+                type="button"
+                class="btn btn-primary"
+                data-role="restart-btn"
+                data-i18n="restart"
+              >
+                Заново
+              </button>
+            </div>
+          </div>
+
+          <div class="console-well">
+            <div class="game-mount" data-role="game-mount"></div>
+          </div>
+
+          <aside class="controls-strip">
+            <strong data-i18n="controlsTitle">Управление</strong>
+            <span data-role="stage-controls"></span>
+          </aside>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>

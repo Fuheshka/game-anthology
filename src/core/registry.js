@@ -1,0 +1,139 @@
+export const GENRES = ['coop', 'versus', 'turn'];
+
+export const GAMES = [
+  {
+    id: 'dont-drop',
+    mode: 'module',
+    entry: './games/dont-drop/index.js',
+    genre: 'coop',
+    players: 2,
+    accent: '#38bdf8',
+    scoreMode: 'max',
+    scoreUnit: { ru: 'м', en: 'm' },
+    format: {
+      ru: '2P клавиатура / тач',
+      en: '2P keyboard / touch'
+    },
+    title: {
+      ru: 'Неси, не урони!',
+      en: "Carry It! Don't Drop!"
+    },
+    description: {
+      ru: 'Кооперативный платформер: донесите вдвоём хрупкий аквариум с рыбкой на общей доске через пропасти и батуты до финиша.',
+      en: 'Co-op physics platformer: balance a fragile fishbowl on a shared plank across gaps and bounce pads to the finish.'
+    },
+    controls: {
+      ru: 'Игрок 1: A / D и W (прыжок) · Игрок 2: ← / → и ↑ (прыжок) · R — рестарт.',
+      en: 'Player 1: A / D + W (jump) · Player 2: ← / → + ↑ (jump) · R to restart.'
+    }
+  },
+  {
+    id: 'cat-catapult',
+    mode: 'module',
+    entry: './games/cat-catapult/index.js',
+    genre: 'coop',
+    players: 2,
+    accent: '#f472b6',
+    scoreMode: 'max',
+    scoreUnit: { ru: 'цел.', en: 'hits' },
+    format: {
+      ru: '2P клавиатура / тач',
+      en: '2P keyboard / touch'
+    },
+    title: {
+      ru: 'Котопульта на шаре',
+      en: 'Catapult on a Ball'
+    },
+    description: {
+      ru: 'Кооперативный тир-платформер: один катит и подпрыгивает шаром, второй прицеливается и запускает кота-стрелка по 12 мишеням за 60 секунд.',
+      en: 'Co-op physics shooter: Player 1 rolls and bounces the ball while Player 2 aims and launches the gunner cat at 12 targets in 60 seconds.'
+    },
+    controls: {
+      ru: 'И1 (Шар): A / D и W (прыжок) · И2 (Стрелок): ← / → угол, ↑ / ↓ сила, Space / Enter — выстрел · R — рестарт.',
+      en: 'P1 (Ball): A / D + W (jump) · P2 (Gunner): ← / → angle, ↑ / ↓ power, Space / Enter — fire · R to restart.'
+    }
+  }
+];
+
+/**
+ * Validates game registry definitions for uniqueness and required fields.
+ * @param {Array<object>} games
+ * @returns {{ ok: boolean, errors: string[] }}
+ */
+export function validateRegistry(games) {
+  const errors = [];
+  const seen = new Set();
+
+  if (!Array.isArray(games) || games.length === 0) {
+    return { ok: false, errors: ['Registry must be a non-empty array'] };
+  }
+
+  for (const game of games) {
+    if (!game || typeof game.id !== 'string' || !/^[a-z0-9-]+$/.test(game.id)) {
+      errors.push(`Invalid game id: ${String(game?.id)}`);
+      continue;
+    }
+    if (seen.has(game.id)) {
+      errors.push(`Duplicate game id: ${game.id}`);
+    }
+    seen.add(game.id);
+
+    if (!['module', 'iframe'].includes(game.mode)) {
+      errors.push(`Game ${game.id}: unsupported mode "${game.mode}"`);
+    }
+    if (typeof game.entry !== 'string' || game.entry.length === 0) {
+      errors.push(`Game ${game.id}: missing entry path`);
+    }
+    if (!GENRES.includes(game.genre)) {
+      errors.push(`Game ${game.id}: invalid genre "${game.genre}"`);
+    }
+    if (!game.title?.ru || !game.title?.en) {
+      errors.push(`Game ${game.id}: missing ru/en title`);
+    }
+    if (!game.description?.ru || !game.description?.en) {
+      errors.push(`Game ${game.id}: missing ru/en description`);
+    }
+  }
+
+  return { ok: errors.length === 0, errors };
+}
+
+/**
+ * Finds a game definition by slug id.
+ * @param {string | null | undefined} id
+ * @param {Array<object>} [games]
+ * @returns {object | null}
+ */
+export function getGameById(id, games = GAMES) {
+  if (!id) return null;
+  return games.find((game) => game.id === id) ?? null;
+}
+
+/**
+ * Filters games by genre and free-text query in the active language.
+ * @param {Array<object>} games
+ * @param {{ genre?: string, query?: string, lang?: string }} options
+ * @returns {Array<object>}
+ */
+export function filterGames(games, { genre = 'all', query = '', lang = 'ru' } = {}) {
+  const normalizedQuery = query.trim().toLowerCase();
+  return games.filter((game) => {
+    if (genre !== 'all' && game.genre !== genre) {
+      return false;
+    }
+    if (!normalizedQuery) {
+      return true;
+    }
+    const haystack = [
+      game.id,
+      game.title?.[lang] ?? '',
+      game.title?.en ?? '',
+      game.title?.ru ?? '',
+      game.description?.[lang] ?? '',
+      game.format?.[lang] ?? ''
+    ]
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(normalizedQuery);
+  });
+}

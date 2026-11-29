@@ -1,0 +1,307 @@
+import { GAMES, GENRES, filterGames, getGameById } from './core/registry.js';
+import { buildGameHash, parseRoute } from './core/router.js';
+import { detectLanguage, translate } from './core/i18n.js';
+import { createScoreStore } from './core/storage.js';
+import { createAudioEngine } from './core/audio.js';
+import { renderCartridgeSvg } from './ui/cartridgeArt.js';
+
+const GENRE_I18N_KEY = {
+  all: 'allGenres',
+  coop: 'genreCoop',
+  versus: 'genreVersus',
+  turn: 'genreTurn'
+};
+
+const store = createScoreStore();
+const initialLang = store.getPref('lang', detectLanguage(navigator.language));
+const initialMuted = store.getPref('muted', false);
+const audio = createAudioEngine(initialMuted);
+
+const state = {
+  lang: initialLang === 'ru' ? 'ru' : 'en',
+  genre: 'all',
+  query: '',
+  activeGame: null,
+  activeInstance: null
+};
+
+const els = {
+  catalogView: document.querySelector('[data-view="catalog"]'),
+  stageView: document.querySelector('[data-view="game"]'),
+  backBtn: document.querySelector('[data-role="back-btn"]'),
+  soundBtn: document.querySelector('[data-role="sound-btn"]'),
+  langBtn: document.querySelector('[data-role="lang-btn"]'),
+  gamesCount: document.querySelector('[data-role="games-count"]'),
+  searchInput: document.querySelector('[data-role="search-input"]'),
+  genreTabs: document.querySelector('[data-role="genre-tabs"]'),
+  catalogGrid: document.querySelector('[data-role="catalog-grid"]'),
+  emptyState: document.querySelector('[data-role="empty-state"]'),
+  resetFiltersBtn: document.querySelector('[data-role="reset-filters"]'),
+  stageTitle: document.querySelector('[data-role="stage-title"]'),
+  stageStatus: document.querySelector('[data-role="stage-status"]'),
+  hudScoreLabel: document.querySelector('[data-role="hud-score-label"]'),
+  hudScoreValue: document.querySelector('[data-role="hud-score-value"]'),
+  hudBestLabel: document.querySelector('[data-role="hud-best-label"]'),
+  hudBestValue: document.querySelector('[data-role="hud-best-value"]'),
+  restartBtn: document.querySelector('[data-role="restart-btn"]'),
+  gameMount: document.querySelector('[data-role="game-mount"]'),
+  stageControls: document.querySelector('[data-role="stage-controls"]')
+};
+
+function t(key) {
+  return translate(state.lang, key);
+}
+
+function formatBest(game) {
+  if (game.scoreMode === 'versus') {
+    const rec = store.getMatchRecord(game.id);
+    if (rec.p1 === 0 && rec.p2 === 0 && rec.draws === 0) {
+      return game.format?.[state.lang] ?? '2P';
+    }
+    return `P1 ${rec.p1} : ${rec.p2} P2`;
+  }
+  const best = store.getBest(game.id);
+  if (best <= 0) return t('noRecord');
+  const unit = game.scoreUnit?.[state.lang] ?? '';
+  return unit ? `${best} ${unit}` : String(best);
+}
+
+function applyStaticTranslations() {
+  document.documentElement.lang = state.lang;
+  document.title = t('appTitle');
+  document.querySelectorAll('[data-i18n]').forEach((node) => {
+    node.textContent = t(node.dataset.i18n);
+  });
+  els.searchInput.placeholder = t('searchPlaceholder');
+  els.resetFiltersBtn.textContent = t('resetFilters');
+  els.soundBtn.textContent = audio.isMuted() ? t('soundOff') : t('soundOn');
+  els.soundBtn.setAttribute('aria-pressed', String(audio.isMuted()));
+  els.langBtn.textContent = state.lang === 'ru' ? 'EN' : 'RU';
+}
+
+function renderGenreTabs() {
+  const options = ['all', ...GENRES];
+  els.genreTabs.innerHTML = '';
+  for (const genre of options) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `btn btn-pill ${state.genre === genre ? 'is-active' : ''}`;
+    btn.dataset.genre = genre;
+    btn.textContent = t(GENRE_I18N_KEY[genre]);
+    els.genreTabs.appendChild(btn);
+  }
+}
+
+function renderCatalog() {
+  const items = filterGames(GAMES, {
+    genre: state.genre,
+    query: state.query,
+    lang: state.lang
+  });
+
+  els.gamesCount.textContent = String(GAMES.length);
+  els.catalogGrid.innerHTML = '';
+  els.emptyState.classList.toggle('is-hidden', items.length > 0);
+
+  for (const game of items) {
+    const card = document.createElement('article');
+    card.className = 'cartridge-card';
+    card.style.setProperty('--card-accent', game.accent);
+
+    const bestLabel = formatBest(game);
+    const genreText = t(GENRE_I18N_KEY[game.genre] ?? 'allGenres');
+    const formatText = game.format?.[state.lang] ?? '2P';
+
+    card.innerHTML = `
+      <div class="cart-art">${renderCartridgeSvg(game)}</div>
+      <div class="cart-meta">
+        <div class="cart-badges">
+          <span class="cart-genre">${genreText}</span>
+          <span class="cart-format">${formatText}</span>
+        </div>
+        <span class="cart-best">${bestLabel}</span>
+      </div>
+      <h3 class="cart-title">${game.title[state.lang]}</h3>
+      <p class="cart-desc">${game.description[state.lang]}</p>
+      <a class="btn btn-primary" href="${buildGameHash(game.id)}">${t('play')}</a>
+    `;
+    els.catalogGrid.appendChild(card);
+  }
+}
+
+function unmountActiveGame() {
+  if (state.activeInstance && typeof state.activeInstance.unmount === 'function') {
+    state.activeInstance.unmount();
+  }
+  state.activeInstance = null;
+  state.activeGame = null;
+  els.gameMount.innerHTML = '';
+}
+
+function updateBestHud(game) {
+  if (game.scoreMode === 'versus') {
+    const rec = store.getMatchRecord(game.id);
+    els.hudScoreLabel.textContent = t('p1Label');
+    els.hudScoreValue.textContent = String(rec.p1);
+    els.hudBestLabel.textContent = t('p2Label');
+    els.hudBestValue.textContent = String(rec.p2);
+    return;
+  }
+  els.hudBestLabel.textContent = game.scoreMode === 'min' ? t('bestTime') : t('bestScore');
+  const best = store.getBest(game.id);
+  const unit = game.scoreUnit?.[state.lang] ?? '';
+  els.hudBestValue.textContent = best > 0 ? `${best}${unit ? ` ${unit}` : ''}` : '—';
+}
+
+async function openGame(gameId) {
+  const game = getGameById(gameId);
+  unmountActiveGame();
+
+  if (!game) {
+    window.location.hash = '#/';
+    return;
+  }
+
+  state.activeGame = game;
+  els.catalogView.classList.add('is-hidden');
+  els.stageView.classList.remove('is-hidden');
+  els.backBtn.classList.remove('is-hidden');
+
+  els.stageTitle.textContent = game.title[state.lang];
+  els.stageStatus.textContent = t('statusReady');
+  els.stageControls.textContent = game.controls?.[state.lang] ?? '';
+  els.hudScoreLabel.textContent = t('scoreLabel');
+  els.hudScoreValue.textContent = '0';
+  updateBestHud(game);
+
+  if (game.mode === 'iframe') {
+    const frame = document.createElement('iframe');
+    frame.className = 'stage-iframe';
+    frame.src = game.entry;
+    frame.title = game.title[state.lang];
+    frame.setAttribute('loading', 'eager');
+    els.gameMount.appendChild(frame);
+    state.activeInstance = {
+      restart() {
+        frame.src = game.entry;
+      },
+      unmount() {
+        frame.src = 'about:blank';
+      }
+    };
+    return;
+  }
+
+  try {
+    const mod = await import(`../${game.entry.replace(/^\.\//, '')}`);
+    // Guard against rapid navigation while module was loading
+    if (state.activeGame?.id !== game.id) return;
+
+    state.activeInstance = mod.mount(els.gameMount, {
+      lang: state.lang,
+      audio,
+      submitScore(value) {
+        const improved = store.submitScore(game.id, value, { mode: game.scoreMode });
+        if (improved) {
+          updateBestHud(game);
+        }
+        return improved;
+      },
+      getMatchRecord() {
+        return store.getMatchRecord(game.id);
+      },
+      recordMatchWin(winner) {
+        const rec = store.recordMatchWin(game.id, winner);
+        updateBestHud(game);
+        return rec;
+      },
+      setHud({ scoreLabel, scoreValue, bestLabel, bestValue, statusText } = {}) {
+        if (scoreLabel !== undefined) els.hudScoreLabel.textContent = scoreLabel;
+        if (scoreValue !== undefined) els.hudScoreValue.textContent = String(scoreValue);
+        if (bestLabel !== undefined) els.hudBestLabel.textContent = bestLabel;
+        if (bestValue !== undefined) els.hudBestValue.textContent = String(bestValue);
+        if (statusText !== undefined) els.stageStatus.textContent = statusText;
+      }
+    });
+  } catch (err) {
+    console.error(err);
+    els.stageStatus.textContent = t('loadError');
+  }
+}
+
+function showCatalog() {
+  unmountActiveGame();
+  els.stageView.classList.add('is-hidden');
+  els.catalogView.classList.remove('is-hidden');
+  els.backBtn.classList.add('is-hidden');
+  renderGenreTabs();
+  renderCatalog();
+}
+
+function handleRoute() {
+  const route = parseRoute(window.location.hash);
+  if (route.view === 'game' && route.gameId) {
+    openGame(route.gameId);
+  } else {
+    showCatalog();
+  }
+}
+
+els.backBtn.addEventListener('click', () => {
+  audio.playClick();
+  window.location.hash = '#/';
+});
+
+els.restartBtn.addEventListener('click', () => {
+  audio.playClick();
+  if (state.activeInstance && typeof state.activeInstance.restart === 'function') {
+    state.activeInstance.restart();
+  }
+});
+
+els.soundBtn.addEventListener('click', () => {
+  audio.setMuted(!audio.isMuted());
+  store.setPref('muted', audio.isMuted());
+  applyStaticTranslations();
+  if (!audio.isMuted()) audio.playClick();
+});
+
+els.langBtn.addEventListener('click', () => {
+  state.lang = state.lang === 'ru' ? 'en' : 'ru';
+  store.setPref('lang', state.lang);
+  audio.playClick();
+  applyStaticTranslations();
+  if (state.activeGame) {
+    openGame(state.activeGame.id);
+  } else {
+    renderGenreTabs();
+    renderCatalog();
+  }
+});
+
+els.searchInput.addEventListener('input', (e) => {
+  state.query = e.target.value;
+  renderCatalog();
+});
+
+els.genreTabs.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-genre]');
+  if (!btn) return;
+  state.genre = btn.dataset.genre;
+  audio.playClick();
+  renderGenreTabs();
+  renderCatalog();
+});
+
+els.resetFiltersBtn.addEventListener('click', () => {
+  state.genre = 'all';
+  state.query = '';
+  els.searchInput.value = '';
+  renderGenreTabs();
+  renderCatalog();
+});
+
+window.addEventListener('hashchange', handleRoute);
+
+applyStaticTranslations();
+handleRoute();
