@@ -29,12 +29,13 @@ test('registry contains valid unique two-player games', () => {
 test('getGameById returns matching game or null', () => {
   assert.equal(getGameById('dont-drop')?.id, 'dont-drop');
   assert.equal(getGameById('cat-catapult')?.id, 'cat-catapult');
+  assert.equal(getGameById('rope-climb')?.id, 'rope-climb');
   assert.equal(getGameById('nonexistent'), null);
 });
 
 test('filterGames filters by genre and query in ru/en', () => {
   const coopGames = filterGames(GAMES, { genre: 'coop', query: '', lang: 'ru' });
-  assert.ok(coopGames.length >= 2);
+  assert.ok(coopGames.length >= 3);
   assert.ok(coopGames.every((g) => g.genre === 'coop'));
 
   const byRuQuery = filterGames(GAMES, { genre: 'all', query: 'аквариум', lang: 'ru' });

@@ -52,6 +52,32 @@ export const GAMES = [
       ru: 'И1 (Шар): A / D и W (прыжок) · И2 (Стрелок): ← / → угол, ↑ / ↓ сила, Space / Enter — выстрел · R — рестарт.',
       en: 'P1 (Ball): A / D + W (jump) · P2 (Gunner): ← / → angle, ↑ / ↓ power, Space / Enter — fire · R to restart.'
     }
+  },
+  {
+    id: 'rope-climb',
+    mode: 'module',
+    entry: './games/rope-climb/index.js',
+    genre: 'coop',
+    players: 2,
+    accent: '#fb7185',
+    scoreMode: 'max',
+    scoreUnit: { ru: 'м', en: 'm' },
+    format: {
+      ru: '4 уровня · 2P трос',
+      en: '4 levels · 2P rope'
+    },
+    title: {
+      ru: 'Связка на границе',
+      en: 'Twin Rope Climb'
+    },
+    description: {
+      ru: 'Вертикальное кооп-восхождение в связке на верёвке по 4 горам (от 360 м до 900 м): ветер, лёд, батуты, хрупкие плиты, якорь и чекпоинты.',
+      en: 'Vertical 2P rope-climbing expedition across 4 peaks (360 m to 900 m): wind gusts, ice, bounce pads, crumbling ledges, belay anchors, and checkpoints.'
+    },
+    controls: {
+      ru: 'И1: A/D ход, W прыжок/тяга, S якорь · И2: ←/→ ход, ↑ прыжок/тяга, ↓ якорь · C чекпоинт · R рестарт.',
+      en: 'P1: A/D move, W jump/pull, S anchor · P2: ←/→ move, ↑ jump/pull, ↓ anchor · C checkpoint · R restart.'
+    }
   }
 ];
 

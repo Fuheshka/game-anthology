@@ -17,6 +17,14 @@ import {
   stepCatapult,
   triggerBallJump
 } from '../games/cat-catapult/logic.js';
+import { LEVELS, buildLevelCourse } from '../games/rope-climb/levels.js';
+import {
+  ROPE_MAX_LEN,
+  createRopeClimbState,
+  loadCheckpoint,
+  stepRopeClimb,
+  tryJumpOrPull
+} from '../games/rope-climb/logic.js';
 
 test('dont-drop players settle on start platform, jump, and enforce plank max distance', () => {
   let state = createDontDropState();
@@ -150,4 +158,69 @@ test('cat-catapult scores hits, penalizes bomb hits, wins at GOAL_COUNT, and los
   const timeoutStep = stepCatapult(timeoutState, {}, 0.02, () => 0.5);
   assert.equal(timeoutStep.state.gameState, 'gameover');
   assert.equal(timeoutStep.events.timedOut, true);
+});
+
+test('rope-climb builds 4 distinct levels with valid checkpoints and stars', () => {
+  assert.equal(LEVELS.length, 4);
+  for (const lvl of LEVELS) {
+    const course = buildLevelCourse(lvl);
+    assert.equal(course.checkpoints.length, lvl.sectorsCount + 1);
+    assert.ok(course.platforms.length >= lvl.sectorsCount * 6 + 2);
+    assert.ok(course.stars.length >= lvl.sectorsCount);
+  }
+});
+
+test('rope-climb enforces anchored rope pull, coyote jump, star pickup, checkpoint rollback, and win', () => {
+  let state = createRopeClimbState('foothills');
+
+  // Settle onto base ledge (y = 0)
+  for (let i = 0; i < 15; i++) {
+    state = stepRopeClimb(state, {}, 1 / 60).state;
+  }
+  assert.equal(state.p1.grounded, true);
+  assert.equal(state.p2.grounded, true);
+
+  // Jump P1 and verify mid-air pull while P2 holds anchor
+  const jumpRes = tryJumpOrPull(state, 'p1');
+  assert.equal(jumpRes.action, 'jump');
+  state = jumpRes.state;
+  state = stepRopeClimb(state, { p1Move: -1, p2Anchor: true }, 0.25).state;
+  assert.equal(state.p2.anchored, true);
+
+  // Stretch rope beyond ROPE_MAX_LEN: solver must pull players back within rope length
+  state.p1.x = 200;
+  state.p2.x = 550;
+  state = stepRopeClimb(state, { p2Anchor: true }, 1 / 60).state;
+  const ropeDist = Math.hypot(state.p2.x - state.p1.x, state.p2.y - state.p1.y);
+  assert.ok(ropeDist <= ROPE_MAX_LEN + 2);
+
+  // Collect a star
+  const targetStar = state.stars[0];
+  state.p1.x = targetStar.x;
+  state.p1.y = targetStar.y;
+  state.p2.x = targetStar.x + 20;
+  state.p2.y = targetStar.y;
+  const starStep = stepRopeClimb(state, {}, 1 / 60);
+  assert.equal(starStep.state.starsCollected, 1);
+  assert.equal(starStep.events.starsCollected.length, 1);
+
+  // Reach checkpoint 1 and roll back
+  let cpState = createRopeClimbState('foothills');
+  const cp1 = cpState.checkpoints[1];
+  cpState.p1.y = cp1.y;
+  cpState.p2.y = cp1.y + 40;
+  cpState = stepRopeClimb(cpState, {}, 1 / 60).state;
+  assert.equal(cpState.activeCheckpointIndex, 1);
+  const rolled = loadCheckpoint(cpState);
+  assert.equal(rolled.rolledBack, true);
+  assert.equal(rolled.state.failCount, 1);
+  assert.equal(rolled.state.p1.y, cp1.y);
+
+  // Summit win
+  let winState = createRopeClimbState('foothills');
+  winState.p1.y = winState.topAltitudeY - 75;
+  winState.p2.y = winState.topAltitudeY - 40;
+  const winStep = stepRopeClimb(winState, {}, 1 / 60);
+  assert.equal(winStep.state.gameState, 'won');
+  assert.equal(winStep.events.won, true);
 });

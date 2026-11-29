@@ -567,6 +567,58 @@ input {
   color: #ffffff;
 }
 
+/* Twin Rope Climb (rope-climb) */
+.rc-shell {
+  width: min(1120px, 100%);
+}
+
+.rc-level-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.rc-level-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+}
+
+.rc-level-btn.is-done:not(.is-active) {
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #6ee7b7;
+}
+
+.rc-level-badge {
+  opacity: 0.78;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.rc-cp-btn {
+  background: #0d9488;
+  border-color: #0d9488;
+  color: #ffffff;
+  padding: 5px 10px;
+  font-size: 0.82rem;
+}
+
+.rc-cp-btn:hover:not(:disabled) {
+  background: #0f766e;
+  border-color: #0f766e;
+}
+
+.rc-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1120 / 570;
+  background: #10182b;
+  touch-action: none;
+}
+
 .dd-touch-bar {
   display: none;
   justify-content: space-between;

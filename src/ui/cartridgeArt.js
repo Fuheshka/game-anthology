@@ -57,6 +57,24 @@ export function renderCartridgeSvg(game) {
     `;
   }
 
+  if (game.id === 'rope-climb') {
+    return `
+      <svg viewBox="0 0 240 120" class="cart-svg" aria-hidden="true">
+        <rect width="240" height="120" rx="8" fill="#0e1116" />
+        <rect x="0" y="0" width="12" height="120" fill="#1e293b" />
+        <rect x="228" y="0" width="12" height="120" fill="#1e293b" />
+        <rect x="34" y="88" width="76" height="10" rx="3" fill="#475569" stroke="#94a3b8" stroke-width="1" />
+        <rect x="132" y="54" width="74" height="10" rx="3" fill="#38bdf8" stroke="#bae6fd" stroke-width="1" />
+        <rect x="96" y="22" width="54" height="8" rx="3" fill="#10b981" />
+        <path d="M74 74 Q118 82 162 40" fill="none" stroke="#fbbf24" stroke-width="2.5" />
+        <circle cx="74" cy="74" r="11" fill="#38bdf8" stroke="#0284c7" stroke-width="2" />
+        <circle cx="162" cy="40" r="11" fill="#fb7185" stroke="#fbbf24" stroke-width="2.5" />
+        <line x1="154" y1="53" x2="170" y2="53" stroke="#fbbf24" stroke-width="2.5" />
+        <polygon points="186,32 190,40 198,41 192,46 194,54 186,50 178,54 180,46 174,41 182,40" fill="#fbbf24" opacity="0.9" />
+      </svg>
+    `;
+  }
+
   return `
     <svg viewBox="0 0 240 120" class="cart-svg" aria-hidden="true">
       <rect width="240" height="120" rx="8" fill="#0e1116" />
