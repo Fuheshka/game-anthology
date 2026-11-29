@@ -6,4 +6,4 @@
 - Genres: `coop`, `versus`, `turn` in `src/core/registry.js`.
 - Game lifecycle: Every native game module in `games/<slug>/index.js` exports `mount(container, api)` and returns `{ restart(), unmount() }`. All global listeners, timers, and `requestAnimationFrame` handles must be cleaned up inside `unmount()`.
 - Pure logic separation: Keep state transitions in `games/<slug>/logic.js` and test them with `node --test tests/*.test.js`.
-- Branches: Develop in `dev` (or `feat/*` from `dev`); `main` triggers GitHub Pages deploy via `.github/workflows/deploy.yml`.
+- Branches: develop in `dev` (or `feat/*` from `dev`). `main` is stable and protected: changes land only through a pull request from `dev`/`feat/*` with the `test` check green. Merging to `main` triggers the GitHub Pages deploy via `.github/workflows/deploy.yml`.

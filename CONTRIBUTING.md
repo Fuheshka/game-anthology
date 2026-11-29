@@ -28,4 +28,30 @@ npm test
 python3 -m http.server 8080
 ```
 
-Ветки: разработка идёт в `dev` (или `feat/<name>` от `dev`), стабильные релизы уходят в `main` (после чего GitHub Actions публикует сайт на Pages).
+## Ветки, ревью и релиз
+
+- `dev` : интеграционная ветка. Сюда идут все изменения, здесь гоняются тесты. GitHub Pages с неё не публикуется.
+- `feat/<name>` : короткая ветка под одну фичу или фикс, создаётся от `dev` и вливается обратно в `dev`.
+- `main` : стабильная ветка, только код, готовый к публикации. Пуш или мерж в `main` запускает `.github/workflows/deploy.yml` и выкладывает сайт на GitHub Pages.
+
+Порядок работы:
+
+```bash
+git switch dev
+git pull origin dev
+git switch -c feat/my-game
+# ... правки, тесты ...
+npm test
+git add -A && git commit -m "feat(scope): ..."
+git push -u origin feat/my-game
+# PR: feat/my-game -> dev, после зелёного Tests мерж
+```
+
+Когда `dev` проверен и готов к релизу:
+
+```bash
+gh pr create --base main --head dev --title "release: ..." --body "..."
+gh pr merge --merge
+```
+
+Ветка `main` защищена: прямой пуш запрещён, изменения проходят только через pull request с обязательной проверкой `test`. Мерж в `main` автоматически перезапускает тесты и деплой Pages.
