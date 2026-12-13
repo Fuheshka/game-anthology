@@ -22,6 +22,28 @@ export const GAMES = [
     }
   },
   {
+    id: 'dungeon-rush',
+    mode: 'module',
+    entry: './games/dungeon-rush/index.js',
+    genre: 'coop',
+    players: 3,
+    localOnly: true,
+    accent: '#ffc158',
+    scoreMode: 'min',
+    scoreUnit: { ru: 'с', en: 's' },
+    format: { ru: '1–3 игрока · геймпады', en: '1–3 local · gamepads' },
+    title: { ru: 'Подземелье на скорость', en: 'Dungeon Rush' },
+    play: { ru: 'Собрать отряд', en: 'Pick heroes' },
+    description: {
+      ru: 'Выберите троих героев, соберите добычу и победите короля склепа за лучшее время. На воскрешение друга уйдёт 6 монет.',
+      en: 'Pick three heroes, loot the dungeon and beat the Crypt King against the clock. Reviving a friend costs 6 coins.'
+    },
+    controls: {
+      ru: 'WASD / стик · J / X атака · K / Y навык · L / A сундук или воскрешение · Пробел / B рывок · P / Start пауза. Нажмите кнопку на геймпаде, чтобы заменить бота.',
+      en: 'WASD / stick · J / X attack · K / Y skill · L / A chest or revive · Space / B dash · P / Start pause. Press a gamepad button to take over a bot.'
+    }
+  },
+  {
     id: 'drunk-crew',
     mode: 'module',
     entry: './games/drunk-crew/index.js',
