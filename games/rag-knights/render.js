@@ -1,5 +1,8 @@
+import { hazardAt } from './logic.js';
+import { banner, drawHazard } from './hazards.js';
+import { replayCamera } from './replay.js';
 import { at, gradient, ink, oval, path, poly, star } from './art.js';
-import { layout, scenery } from './scenery.js';
+import { layout, scenery, phoneZoom } from './scenery.js';
 import { knight } from './knight.js';
 
 function heading(c, text, y, size, width, gold) {
@@ -92,17 +95,87 @@ function item(c,p,t) {
   c.restore();
 }
 
+const teamColors = ['#36aeff','#ff5451','#bf70ff'];
+const impactWords = {
+  pan:['ДЗЫНЬ!','CLANG!'], strike:['СТРАЙК!','STRIKE!'],
+  banana:['ОЙ!','OOPS!'], blast:['БУМ!','BOOM!'],
+  save:['УФ!','PHEW!'], escape:['УШЁЛ!','FREE!']
+};
+
+function stamp(c, value, x, y, color, size) {
+  c.font='1000 '+size+'px "Arial Black",Arial,sans-serif';
+  c.textAlign='center';
+  c.textBaseline='middle';
+  c.lineWidth=size*.24;
+  c.strokeStyle=ink;
+  c.strokeText(value,x,y+2);
+  c.strokeText(value,x,y);
+  c.fillStyle=color;
+  c.fillText(value,x,y);
+}
+
+function marker(c,p,t,held,scale,en,width,replaying) {
+  if(p.lostAt!=null) return;
+  const y=p.y*.55-p.z;
+  const color=teamColors[p.id];
+  const prompt = !replaying && p.jumpLabel && (p.ledge || (held && !p.escapeCd));
+  if(prompt) {
+    const text=p.ledge ? (en?'Climb':'Спастись') : (en?'Escape':'Вырваться');
+    const zoom=Math.min(1.8,Math.max(1, .68/scale));
+    const limit=Math.max(0,width/2/scale-119*zoom);
+    at(c,Math.min(limit,Math.max(-limit,p.x)),y-183,zoom);
+    c.fillStyle=ink;
+    c.beginPath();
+    c.roundRect(-107,-22,214,44,13);
+    c.fill();
+    stamp(c,p.jumpLabel+' · '+text,0,-2,'#fff6bd',18);
+    c.fillStyle=color;
+    c.fillRect(-94,14,188*(p.ledge ? p.ledge/.9 : held.holding/1.05),4);
+    c.restore();
+  } else {
+    const h=y-170+Math.sin(t*5+p.id)*3;
+    poly(c,[p.x-10,h,p.x+10,h,p.x,h+11],color,ink,2.7);
+  }
+  if(p.ledge) return;
+  if(p.dashCd>0 || p.holding) {
+    const progress = p.holding ? Math.min(1,(1.05-p.holding)/.42) : 1-p.dashCd/1.25;
+    poly(c,[p.x-26,p.y*.55+13,p.x+26,p.y*.55+13],null,ink,8);
+    poly(c,[p.x-25,p.y*.55+13,p.x-25+50*progress,p.y*.55+13],null,p.holding?'#ffdb39':color,4);
+  }
+}
+
+function impact(c,fx,age,en,reduced) {
+  const word=impactWords[fx.type];
+  const burst=['hit','push','throw','strike','pan','blast'].includes(fx.type);
+  if(burst && age<.43) {
+    const r=(fx.type==='blast'?155:75)*(.5+age);
+    at(c,0,0,1,.2);
+    for(let i=0;i<9;i++) {
+      c.rotate(Math.PI*2/9);
+      poly(c,[r*.45,-5,r*(1.4+i%3*.24),0,r*.45,5],i%2?'#fff8bc':'#ffc22d');
+    }
+    c.restore();
+  }
+  if(!word) return;
+  const rise=fx.type==='strike' ? 155 : 99;
+  at(c,0,-rise-(reduced?0:age*52),reduced?1:1+.22*Math.sin(age*6),-.12);
+  stamp(c,word[en?1:0],0,0,'#ffdf43',fx.type==='strike'?41:31);
+  c.restore();
+}
+
 export function createRenderer(canvas,en) {
   const ctx=canvas.getContext('2d');
   const bg=document.createElement('canvas');
-  let key='', L;
-  return function draw(g,menu,t,effects) {
+  let key='', L, camera, liveZoom;
+  return function draw(g,menu,t,effects,reduced=false,replaying=false) {
     const w=canvas.clientWidth, h=canvas.clientHeight;
     if (!w || !h) return;
     const ratio=Math.min(window.devicePixelRatio || 1,2);
     const id=[w,h,ratio,menu,g.stage].join('-');
     if (id!==key) {
       key=id;
+      camera=null;
+      liveZoom=null;
       canvas.width=bg.width=Math.round(w*ratio);
       canvas.height=bg.height=Math.round(h*ratio);
       L=layout(w,h,menu,g);
@@ -115,6 +188,29 @@ export function createRenderer(canvas,en) {
       if(menu) logo(c,w,h,L.narrow,en);
     }
     const s=L.s;
+    ctx.save();
+    const shock=effects.findLast(fx=>['hit','pan','blast','throw','strike','crash'].includes(fx.type) && g.tick-fx.tick<14);
+    if(!reduced && shock && !replaying) {
+      const force=(14-g.tick+shock.tick)/14 * (shock.type==='hit'?3:6)*s;
+      ctx.translate(Math.sin(g.tick*1.4)*force-force,Math.cos(g.tick*1.8)*force-force);
+      ctx.scale(1+2*force/w,1+2*force/h);
+    }
+    if(replaying && !reduced) {
+      const goal=replayCamera(g,L,w,h);
+      if (!camera) camera=goal;
+      for (const k of ['x','y','zoom']) camera[k]+=(goal[k]-camera[k])*.16;
+      ctx.translate(camera.x,camera.y);
+      ctx.scale(camera.zoom,camera.zoom);
+    } else {
+      camera=null;
+      if(!menu && !reduced && L.narrow) {
+        const target=phoneZoom(g,L,w,h);
+        // Pull back immediately for dashes and portal exits. Ease in after a ring-out.
+        liveZoom=liveZoom==null ? target : Math.min(target,liveZoom+(target-liveZoom)*.09);
+        ctx.translate(L.x*(1-liveZoom),L.y*(1-liveZoom));
+        ctx.scale(liveZoom,liveZoom);
+      }
+    }
     ctx.drawImage(bg,0,0,w,h);
     for(let i=0;i<18;i++) {
       const x=(i*239+t*(14+i%6))%(w+60)-30;
@@ -136,16 +232,27 @@ export function createRenderer(canvas,en) {
         star(ctx,p.face*102,-133+Math.sin(t*3.5)*4,glow*15,'#fff',t);
         ctx.restore();
       }
+      ctx.restore();
       return;
     }
     at(ctx,L.x,L.y,s);
+    const phase=hazardAt(g);
+    if(phase) drawHazard(ctx,g,phase,reduced);
     const players=g.players.filter(p=>p.lostAt==null || g.tick-p.lostAt<40).sort((a,b)=>a.y-b.y);
     for(const p of players) {
-      if(p.lostAt==null) oval(ctx,p.x,p.y*.55,55,12,'#1823384a');
+      if(p.lostAt==null && !p.ledge) {
+        oval(ctx,p.x,p.y*.55,55,12,'#1823384a');
+        oval(ctx,p.x,p.y*.55,50,11,null,teamColors[p.id],3);
+      }
       if(p.magnet) oval(ctx,p.x,p.y*.55,85+Math.sin(t*9)*9,49,null,'#ff57bb',4);
     }
     if(g.item) {
       at(ctx,g.item.x,g.item.y*.55);
+      if(g.item.kind!=='bomb') {
+        const pulse=35+5*Math.sin(t*6);
+        oval(ctx,0,0,pulse,pulse*.39,'#fff19c80','#fffbd7',3);
+        star(ctx,27,-52,7+4*Math.sin(t*6),'#fffdea',t);
+      }
       item(ctx,g.item,t);
       ctx.restore();
     }
@@ -162,6 +269,11 @@ export function createRenderer(canvas,en) {
         path(ctx,'M48 -91 Q171 -76 124 37 Q151 -61 48 -91','#fff7bcbf',null);
         ctx.restore();
       }
+      if(p.guard && !p.ledge && p.lostAt==null) {
+        const glow=teamColors[p.id];
+        oval(ctx,0,-70,71,79,glow+'26','#fffdda',3);
+        oval(ctx,0,-70,75,83,null,glow+'c9',3);
+      }
       knight(ctx,p,t,.81);
       ctx.restore();
     }
@@ -172,12 +284,19 @@ export function createRenderer(canvas,en) {
       ctx.globalAlpha=1-age;
       for(let i=0;i<9;i++) {
         const a=i*2.4;
-        const r=age*(fx.type==='blast'?220:100)+17;
+        const r=age*(fx.type==='blast'||fx.type==='crash'?220:100)+17;
         if(dust) oval(ctx,Math.cos(a)*r,-age*33,13,9,'#fffacd');
         else star(ctx,Math.cos(a)*r,Math.sin(a)*r,15*(1-age),i%2?'#ffffcf':'#ffac21',a+age);
       }
+      impact(ctx,fx,age,en,reduced);
       ctx.restore();
     }
+    for(const p of players) {
+      const holder=g.players.find(q=>q.heldId===p.id);
+      marker(ctx,p,t,holder,s,en,w,replaying);
+    }
     ctx.restore();
+    ctx.restore();
+    if(phase && !replaying) banner(ctx,phase,w,h,en);
   };
 }

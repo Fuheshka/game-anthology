@@ -28,6 +28,10 @@
 - The simulation advances at 120 Hz. Falls and knockouts eliminate individual knights. The last survivor wins. After 60 seconds the surviving knight with the most health wins, with equal top health counted as a draw. Every three rounds the arena size and grip change.
 - Solo play uses a bot. Two or three local players can share a keyboard, touch controls or up to three gamepads. Pads fill the last human slots first. Purple uses the numeric keypad or 8/U/I/O and N/M/comma/period. Trio scores carry over between rounds, separate from the anthology's two-player records.
 - Attacks target the nearest available rival. A third fighter can interrupt a grab. Simultaneous grabs rebound and contested pickups wait for a clear nearest fighter.
+- A fresh jump breaks a grab, with three seconds between escapes. Holding for 0.42 seconds charges a throw to full force. A thrown knight can hit a third player once. A forced fall gives one 0.9-second chance to jump back per round. Walking off still eliminates the knight. The front spawn rotates each round.
+- The results screen offers a half-speed replay. A circular buffer stores the latest 150 poses at 60 Hz in memory. Playback draws snapshots without running combat or recording another win. Reduced-motion mode disables camera shake and zoom.
+- The three playable ellipses now have radii of 685 × 430, 640 × 410 and 620 × 457 world units. The Canvas 2D renderer uses these same radii. On tall phones it zooms in up to 1.52× around the centre and pulls back as a knight approaches either side. Reduced-motion mode keeps the full view.
+- Arena events start with a 1.25-second warning at 1.75 seconds and repeat every 5.5 seconds. The opening event rotates between meteors, portals, a vortex, spring mushrooms, lightning and low gravity. Compute the phase from the round and tick so replays and pauses preserve the timing. Each knight can use one portal or mushroom per event. Forced falls stay eligible for a rescue until the first landing even in low gravity.
 - Run `node --test tests/rag-knights.test.js` for combat, item and round regression tests.
 
 ## Dungeon Rush

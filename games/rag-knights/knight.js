@@ -91,7 +91,7 @@ export function knight(c, p, t, scale) {
   const kick = Math.sin(p.stride) * walk;
   const bob = Math.sin(t * 3 + p.id) * 2 - Math.abs(kick * 4);
   const swing = p.swing ? Math.sin((1 - p.swing / .29) * Math.PI) : 0;
-  const flying = p.z > 3 || p.out;
+  const flying = p.z > 3 || p.out || p.ledge;
   at(c,0,-6*scale,scale,0,p.face);
   for (const side of [-1, 1]) {
     boot(c,side * (19 + 9 * kick), flying ? -6 : Math.min(0, kick * side * 14),
@@ -108,12 +108,12 @@ export function knight(c, p, t, scale) {
   path(c,'M-25 -29 L24 -28 L24 -9 L-25 -8Z',steel,ink);
   path(c,'M-25 -11 L25 -11 L26 -1 L-27 0Z','#6e3b2a',ink);
   path(c,'M1 -12 L15 -12 L15 -1 L1 -1Z',gold,ink,2);
-  const handX = p.holding ? 53 : 45 + swing * 15;
-  const handY = p.holding ? -45 : -22 - 7 * swing + Math.sin(t * 3.5) * 3;
+  const handX = p.ledge ? 37 : p.holding ? 53 : 45 + swing * 15;
+  const handY = p.ledge ? -59 + 4*Math.sin(t*14) : p.holding ? -45 : -22 - 7 * swing + Math.sin(t * 3.5) * 3;
   poly(c,[20,-28,handX,handY],null,ink,23);
   poly(c,[20,-28,handX,handY],null,shadow,15);
   at(c,handX,handY,1,.61 + swing * 1.85 + .06*Math.sin(t*3.5) - (p.dash ? -.75 : 0));
-  if (!p.holding) sword(c,p.pan);
+  if (!p.holding && !p.ledge) sword(c,p.pan);
   oval(c,0,0,13,12,shadow,ink,4);
   path(c,'M-7 -5 L6 -5 L7 2 L-6 2Z',steel,null);
   c.restore();
@@ -122,7 +122,7 @@ export function knight(c, p, t, scale) {
   at(c,0,-79,1,-p.spin*.013 + .035*Math.sin(t*3+p.id));
   helm(c,colors,t,p.tilt,p.stun > 0);
   c.restore();
-  at(c,-31 + swing * 9, -19 - kick * 4, 1, -.19 + .08*Math.sin(t*3));
+  at(c,-31 + swing * 9, p.ledge ? -47 : -19 - kick * 4, 1, -.19 + .08*Math.sin(t*3));
   shield(c,colors);
   c.restore();
   c.restore();

@@ -160,3 +160,54 @@ th:nth-child(4) { color:#edafff }
   .trio .clock { font-size:.7em }
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none } }
+
+/* Round summary and the local slow-motion playback controls. */
+.results { display:grid; grid-template-columns:1fr 1fr; gap:.8em; width:min(94vw,490px) }
+.results > :is(h2,p,.standings,.play) { grid-column:1 / -1; margin:0 }
+.results h2 { line-height:1.04; color:#ffde53 }
+.results p { font-size:.9em; color:#c9e5ff }
+.standings { background:#13244188; border-radius:.85em; padding:.2em .75em }
+.standing { display:grid; grid-template-columns:1.45fr 1fr .9fr; align-items:center; gap:.3em; padding:.6em 0 }
+.standing + .standing { border-top:1px solid #ffffff21 }
+.standing > :first-child { text-align:left }
+.standing :is(b,strong,span) { min-width:0 }
+.standing:not(.caption) span,.standing strong { display:flex; gap:.4em; align-items:center; justify-content:center }
+.standing strong { color:#ffdc55 }
+.standing svg { width:1.12em; height:1.12em }
+.standing:nth-child(2) b { color:#72dcff }
+.standing:nth-child(3) b { color:#ff9889 }
+.standing:nth-child(4) b { color:#e5afff }
+.caption { font-size:.78em; color:#c2d6ee }
+.results button { width:100%; margin:0; font-size:1em }
+.results .play { margin-bottom:.45em; font-size:1.17em }
+.replaying {
+  position:absolute;
+  bottom:max(3vh,env(safe-area-inset-bottom));
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  width:min(560px,94vw);
+  align-items:center;
+  gap:.9em;
+  background:#142442ef;
+  box-shadow:0 4px #0a162bd4;
+  border-radius:1em;
+  padding:.5em .6em .5em 1em;
+}
+.replaying b { color:#ffdd57; display:flex; align-items:center; gap:.5em; white-space:nowrap }
+.replaying progress { min-width:0; flex:1; height:.6em; border:0; border-radius:1em; overflow:hidden; accent-color:#ffc63b }
+.replaying progress::-webkit-progress-bar { background:#49597a }
+.replaying progress::-webkit-progress-value { background:#ffce4e }
+.replaying button { white-space:nowrap; padding:.4em .82em; font-size:.92em }
+@media (max-height:530px) {
+  .results { width:min(96vw,620px); gap:.5em; padding:.85em; grid-template-columns:1fr 1fr 1fr }
+  .results button { align-self:center; font-size:.92em; padding:.4em .22em; height:2.65em }
+  .results .play { grid-column:auto; font-size:.92em; margin:0 }
+  .results h2 { font-size:1.35em }
+  .standing { padding:.35em 0 }
+}
+@media (max-width:400px) {
+  .results h2 { font-size:1.5em }
+  .standing { font-size:.88em }
+  .standing.caption { font-size:.7em }
+}
