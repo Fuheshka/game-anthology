@@ -21,3 +21,11 @@
 - A seeded 60 Hz simulation runs three 40-second waves. The pilot steers independently of the turret. The engineer can walk or navigate to a station with keys 1–4. Holding E repairs that station before cooling, charging, refueling or loading it.
 - Gamepad slots survive gaps in browser indices. Losing a controller or window focus pauses the run. The keyboard and mouse remain available in parallel. The game submits one score on loss or extraction.
 - Serve the repository root and open `#/game/drunk-crew` or `games/drunk-crew/?lang=ru`. Run `node --test tests/drunk-crew.test.js` for simulation and input checks.
+
+## Ragdoll Knights
+
+- Open `#/game/rag-knights` in the anthology or serve `games/rag-knights/` from the repository root. The same Canvas module mounts in both pages. A shadow root isolates its HUD and controls.
+- The simulation advances at 120 Hz. Falls and knockouts eliminate individual knights. The last survivor wins. After 60 seconds the surviving knight with the most health wins, with equal top health counted as a draw. Every three rounds the arena size and grip change.
+- Solo play uses a bot. Two or three local players can share a keyboard, touch controls or up to three gamepads. Pads fill the last human slots first. Purple uses the numeric keypad or 8/U/I/O and N/M/comma/period. Trio scores carry over between rounds, separate from the anthology's two-player records.
+- Attacks target the nearest available rival. A third fighter can interrupt a grab. Simultaneous grabs rebound and contested pickups wait for a clear nearest fighter.
+- Run `node --test tests/rag-knights.test.js` for combat, item and round regression tests.

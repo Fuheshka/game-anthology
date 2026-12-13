@@ -2,6 +2,26 @@ export const GENRES = ['coop', 'versus', 'turn'];
 
 export const GAMES = [
   {
+    id: 'rag-knights',
+    mode: 'module',
+    entry: './games/rag-knights/index.js',
+    genre: 'versus',
+    players: 3,
+    localOnly: true,
+    accent: '#ffbf36',
+    scoreMode: 'versus',
+    format: { ru: '1–3 игрока · 1 экран', en: '1–3 local players' },
+    title: { ru: 'Тряпичные рыцари', en: 'Ragdoll Knights' },
+    description: {
+      ru: 'Хватай соперника и бросай за край. Берегись бананов и успей подобрать сковородку первым!',
+      en: 'Grab your rival and throw them off the island. Dodge banana peels and race for the frying pan!'
+    },
+    controls: {
+      ru: 'Синий · WASD, F, G, H, пробел. Красный · стрелки, J, K, L, Enter. Фиолетовый · Num 8456, 1, 2, 3, 0. Геймпад · стик, X, Y, B, A.',
+      en: 'Blue · WASD, F, G, H, Space. Red · arrows, J, K, L, Enter. Purple · Num 8456, 1, 2, 3, 0. Gamepad · stick, X, Y, B, A.'
+    }
+  },
+  {
     id: 'drunk-crew',
     mode: 'module',
     entry: './games/drunk-crew/index.js',
