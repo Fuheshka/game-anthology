@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Пьяный экипаж</title>
+  <link rel="icon" href="./ship.svg">
+  <style>
+    body { margin:0; background:#060b1b; display:grid; min-height:100vh; place-items:center }
+    main { display:flex; width:100%; justify-content:center }
+  </style>
+</head>
+<body>
+  <main></main>
+  <script type="module">
+    import { mount } from './index.js';
+    import { detectLanguage } from '../../src/core/i18n.js';
+    import { createScoreStore } from '../../src/core/storage.js';
+    import { createAudioEngine } from '../../src/core/audio.js';
+    import { getGameById } from '../../src/core/registry.js';
+    const store = createScoreStore();
+    const game = getGameById('drunk-crew');
+    const lang = detectLanguage(new URLSearchParams(location.search).get('lang') || store.getPref('lang', navigator.language));
+    document.documentElement.lang = lang;
+    const audio = createAudioEngine(store.getPref('muted',false));
+    mount(document.querySelector('main'), {
+      lang, audio,
+      setHud({statusText,scoreValue}) {
+        document.title = [game.title[lang],statusText,scoreValue].join(' · ');
+      },
+      submitScore(value) { store.submitScore(game.id,value); }
+    });
+  </script>
+</body>
+</html>

@@ -168,7 +168,7 @@ function renderCatalog() {
       </div>
       <h3 class="cart-title">${game.title[state.lang]}</h3>
       <p class="cart-desc">${game.description[state.lang]}</p>
-      <a class="btn btn-primary" href="${buildGameHash(game.id)}">${t('play')}</a>
+      <a class="btn btn-primary" href="${buildGameHash(game.id)}">${game.play?.[state.lang] ?? t('play')}</a>
     `;
     els.catalogGrid.appendChild(card);
   }
@@ -262,10 +262,11 @@ function updateBestHud(game) {
 
 async function openGame(gameId, { room = null } = {}) {
   const game = getGameById(gameId);
+  if (game?.localOnly) room = null;
   const switchingGame = state.activeGame?.id !== gameId;
   unmountActiveGame();
 
-  if (switchingGame && !room) {
+  if ((switchingGame && !room) || game?.localOnly) {
     net.setMode('local');
   }
 
@@ -275,6 +276,7 @@ async function openGame(gameId, { room = null } = {}) {
   }
 
   state.activeGame = game;
+  els.modeSwitch.classList.toggle('is-hidden', Boolean(game.localOnly));
   els.catalogView.classList.add('is-hidden');
   els.stageView.classList.remove('is-hidden');
   els.backBtn.classList.remove('is-hidden');
