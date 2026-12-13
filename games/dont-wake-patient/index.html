@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Не разбуди пациента — Don't Wake the Patient</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(70, 120, 255, 0.14), transparent 32%),
+        radial-gradient(circle at 80% 80%, rgba(87, 227, 137, 0.08), transparent 28%),
+        #05070c;
+      color: #e6eef8;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    }
+    header {
+      width: 100%;
+      max-width: 1024px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      margin: 0;
+      font-size: 26px;
+      letter-spacing: 0.4px;
+    }
+    .meta {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      font-size: 14px;
+      color: #a9bbd1;
+    }
+    .btn {
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 8px;
+      background: #141d2b;
+      color: #e6eef8;
+      padding: 6px 12px;
+      font-size: 13px;
+    }
+    .btn:hover { background: #1d293b; }
+    #mount { width: 100%; max-width: 1024px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 id="title">Не разбуди пациента</h1>
+    <div class="meta">
+      <span id="hud"></span>
+      <button type="button" class="btn" id="sound-btn">Звук: ВКЛ</button>
+      <button type="button" class="btn" id="lang-btn">EN</button>
+      <button type="button" class="btn" id="restart-btn">Рестарт</button>
+    </div>
+  </header>
+  <main id="mount"></main>
+
+  <script type="module">
+    import { createAudioEngine } from '../../src/core/audio.js';
+    import { mount } from './index.js';
+
+    let lang = (navigator.language || 'ru').toLowerCase().startsWith('ru') ? 'ru' : 'en';
+    const audio = createAudioEngine(false);
+    const mountEl = document.getElementById('mount');
+    const titleEl = document.getElementById('title');
+    const hudEl = document.getElementById('hud');
+    const soundBtn = document.getElementById('sound-btn');
+    const langBtn = document.getElementById('lang-btn');
+    const restartBtn = document.getElementById('restart-btn');
+
+    let instance = null;
+
+    function syncHeader() {
+      titleEl.textContent = lang === 'ru' ? 'Не разбуди пациента' : "Don't Wake the Patient";
+      soundBtn.textContent = audio.isMuted()
+        ? (lang === 'ru' ? 'Звук: ВЫКЛ' : 'Sound: OFF')
+        : (lang === 'ru' ? 'Звук: ВКЛ' : 'Sound: ON');
+      langBtn.textContent = lang === 'ru' ? 'EN' : 'RU';
+      restartBtn.textContent = lang === 'ru' ? 'Рестарт' : 'Restart';
+    }
+
+    function boot() {
+      if (instance) instance.unmount();
+      syncHeader();
+      instance = mount(mountEl, {
+        lang,
+        audio,
+        submitScore() { return false; },
+        setHud({ scoreLabel, scoreValue, statusText }) {
+          hudEl.textContent = `${scoreLabel}: ${scoreValue} · ${statusText}`;
+        }
+      });
+    }
+
+    soundBtn.addEventListener('click', () => {
+      audio.setMuted(!audio.isMuted());
+      syncHeader();
+    });
+    langBtn.addEventListener('click', () => {
+      lang = lang === 'ru' ? 'en' : 'ru';
+      boot();
+    });
+    restartBtn.addEventListener('click', () => instance?.restart());
+
+    boot();
+  </script>
+</body>
+</html>

@@ -164,6 +164,41 @@ export function renderCartridgeSvg(game) {
     `;
   }
 
+  if (game.id === 'dont-wake-patient') {
+    return `
+      <svg viewBox="0 0 240 120" class="cart-svg" aria-hidden="true">
+        <rect width="240" height="120" rx="8" fill="#080c13" />
+        <rect x="176" y="24" width="52" height="72" rx="8" fill="rgba(87,227,137,0.18)" stroke="#57e389" stroke-width="2" />
+        <rect x="14" y="20" width="32" height="20" rx="4" fill="#20364d" />
+        <circle cx="30" cy="30" r="6" fill="#4ade80" />
+        <rect x="14" y="50" width="32" height="20" rx="4" fill="#20364d" />
+        <circle cx="30" cy="60" r="6" fill="#fbbf24" />
+        <rect x="14" y="80" width="32" height="20" rx="4" fill="#20364d" />
+        <circle cx="30" cy="90" r="6" fill="#ff5d5d" />
+        <path d="M124 62 L180 42 L180 82 Z" fill="rgba(255,255,255,0.08)" />
+        <circle cx="88" cy="44" r="9" fill="#ff5d5d" />
+        <circle cx="104" cy="84" r="9" fill="#5aa2ff" />
+        <circle cx="124" cy="62" r="9" fill="#57e389" />
+      </svg>
+    `;
+  }
+
+  if (game.id === 'rocketball') {
+    return `
+      <svg viewBox="0 0 240 120" class="cart-svg" aria-hidden="true">
+        <rect width="240" height="120" rx="8" fill="#111823" />
+        <line x1="120" y1="6" x2="120" y2="114" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
+        <circle cx="120" cy="60" r="24" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
+        <rect x="0" y="34" width="10" height="52" fill="rgba(255,255,255,0.18)" />
+        <rect x="230" y="34" width="10" height="52" fill="rgba(255,255,255,0.18)" />
+        <circle cx="64" cy="54" r="10" fill="#ff5d5d" stroke="#081018" stroke-width="2" />
+        <circle cx="176" cy="48" r="10" fill="#5aa2ff" stroke="#081018" stroke-width="2" />
+        <circle cx="116" cy="92" r="10" fill="#57e389" stroke="#081018" stroke-width="2" />
+        <circle cx="120" cy="56" r="7" fill="#ffd75e" stroke="#081018" stroke-width="2" />
+      </svg>
+    `;
+  }
+
   return `
     <svg viewBox="0 0 240 120" class="cart-svg" aria-hidden="true">
       <rect width="240" height="120" rx="8" fill="#0e1116" />
