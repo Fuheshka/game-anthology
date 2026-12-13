@@ -76,11 +76,22 @@ function pennants(c,x,w,flip) {
 // The title screen fills the viewport. In combat a uniform scale keeps the ring and hit area aligned.
 export function layout(w,h,menu,g) {
   const narrow = w / h < 1.08;
-  const s = Math.min(w/1160,h/715);
+  const s = menu ? Math.min(w/1160,h/715) : Math.min(w/1550,h/828);
   const field = arena(g);
   return menu
     ? { x:w/2, y:h*(narrow ? .522 : .701), rx:w*.613, ry:h*(narrow ? .105 : .164), s, narrow }
     : { x:w/2, y:h*(narrow ? .49 : .605), rx:field.rx*s, ry:field.ry*s*.55, s, narrow };
+}
+
+// Zoom around a fixed centre on tall phones. Leave room to see approaching edges.
+export function phoneZoom(g,L,w,h) {
+  if (w >= h*.8) return 1;
+  let zoom=Math.min(1.52,h*.8/w);
+  for (const p of g.players) {
+    if (p.lostAt!=null && g.tick-p.lostAt>=40) continue;
+    zoom=Math.min(zoom,w*.5/(L.s*(Math.abs(p.x)+175)));
+  }
+  return Math.max(1,zoom);
 }
 
 function ring(c,L,p,rand,menu) {

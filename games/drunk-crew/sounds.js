@@ -11,6 +11,15 @@ export const cues = {
   boost: [4.01, 0.57],
   won: [4.6, 1.045],
   lost: [5.665, 1.395],
+  boss: [7.08, 1.22],
+  collapse: [8.32, 1.62],
+  beam: [9.96, 0.535],
+  impact: [10.515, 0.655],
+  warning: [11.19, 0.42],
+  vortex: [11.63, 1.54],
+  route: [13.19, 0.145],
+  seal: [13.355, 0.455],
+  supply: [13.83, 0.52],
 };
 
 function loadBank() {

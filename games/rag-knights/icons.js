@@ -1,4 +1,5 @@
 const icons = {
+  replay: 'M3 10a9 9 0 1 1 2 9M3 4v6h6M10 8.5l5 3.5-5 3.5z',
   back: 'M20 12H4M11 5l-7 7 7 7',
   sound: 'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 4q8 8 0 16',
   mute: 'M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6',

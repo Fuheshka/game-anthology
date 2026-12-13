@@ -46,7 +46,10 @@ function actor(c,a,t) {
     ring(c,x,y,60,'#ff5264');
     ring(c,x,y,60*(1-a.cast/.86),'#ffbf94',2);
   }
-  sprite(c,role || kind,x,y+6+bob*(kind==='bat' ? 3 : 1),boss ? 2 : 1,a.dx < 0,a.hit>.44 || kind && a.hit>.055);
+  const skin=boss ? ['queen','golem','boss'][a.act] || kind : role || kind;
+  if (a.elite) {glow(c,x,y,20,'#ffae4855');ring(c,x,y-4,13,'#ffb536');}
+  if (a.poison>0 || a.frost>0) ring(c,x,y-4,r+1,a.frost>0?'#9bf1ff':'#a4fc60');
+  sprite(c,skin,x,y+6+bob*(kind==='bat' ? 3 : 1),boss ? 2 : a.elite?1.4:1,a.dx < 0,a.hit>.44 || kind && a.hit>.055);
   if (role) {
     bar(c,x-11,y-21,22,2,hp/a.max,color);
     for(let i=0;i<=id;i++) box(c,x-id*2+i*4-1,y-26,3,3,color);
@@ -55,8 +58,8 @@ function actor(c,a,t) {
 function effect(c,e) {
   const p=e.age/.36;
   c.globalAlpha=1-p;
-  const color = e.kind==='slam' || e.kind==='hurt' ? '#ff5143' : e.kind==='coin' ? '#ffcf54' : colors[e.id] || '#fff';
-  if (['blast','heal','revive','buff','slam','dash'].includes(e.kind)) {
+  const color = e.kind==='slam' || e.kind==='hurt' ? '#ff5143' : e.kind==='resonance' ? '#e884ff' : e.kind==='coin' ? '#ffcf54' : colors[e.id] || '#ffffff';
+  if (['resonance','thorns','blast','heal','revive','buff','slam','dash'].includes(e.kind)) {
     ring(c,e.x,e.y,e.size*(.5+.5*p),color,2);
     glow(c,e.x,e.y,e.size,color+'6f');
   }
@@ -87,6 +90,11 @@ export function renderer(canvas, tr) {
     const c=ctx;
     scene(c,g,t,roles);
     if (!g) return;
+    for (const z of g.zones || []) {
+      oval(c,z.x,z.y,z.r,z.r,'#ff482440');
+      ring(c,z.x,z.y,z.r,'#ff653c');
+      ring(c,z.x,z.y,Math.max(0,z.r*(1-z.time/z.delay)),'#ffdb8f',2);
+    }
     for(const trap of g.traps) {
       const {x,y,cycle}=trap;
       const hot=g.phase==='fight' && cycle>2.4;
@@ -100,7 +108,23 @@ export function renderer(canvas, tr) {
         }
       }
     }
+    if(g.shrine) {
+      const {x,y}=g.shrine;
+      const color=['#7dffd4','#ffa346','#dd9aff'][g.act];
+      glow(c,x,y,27,color+'77');
+      oval(c,x,y+4,11,4,'#0f1227');
+      box(c,x-7,y-3,14,7,'#46506d');
+      box(c,x-9,y-4,18,2,color);
+      const top=y-13+Math.sin(t*3)*2;
+      for(let i=-5;i<=5;i++) box(c,x-5+Math.abs(i),top+i,11-2*Math.abs(i),1,color);
+      box(c,x-2,top-2,2,3,'#ffffff');
+      label('L / A',x,y+15,7,color);
+    }
     for(const m of g.mines) {
+      if (m.turret) {
+        box(c,m.x-6,m.y+3,12,3,'#704761');
+        box(c,m.x-2,m.y-9,4,6,'#a5b9cc');
+      }
       ring(c,m.x,m.y,9,colors[m.id]);
       box(c,m.x-4,m.y-4,8,8,'#fec74e');
       box(c,m.x-2,m.y-2,4,4,'#682b30');
@@ -116,7 +140,14 @@ export function renderer(canvas, tr) {
       oval(c,s.x,s.y,4,4,color);
       box(c,s.x-1,s.y-1,3,3,'#fff4c4');
     }
-    for(const e of effects) effect(c,e);
+    for(const a of g.enemies) if (a.marks?.some(until => until >= g.time)) {
+      for(let i=0;i<3;i++) box(c,a.x-6+i*5,a.y-(a.kind==='boss'?42:20),4,3,
+        a.marks[i] >= g.time ? colors[i] : '#151129');
+    }
+    for(const e of effects) {
+      effect(c,e);
+      if (e.kind==='resonance') label('+60',e.x,e.y-14-e.age*38,11,'#ffd8ff');
+    }
     box(c,0,0,480,32,'#0a0d1d');
     for(const h of g.heroes) {
       const x=6+h.id*106, color=colors[h.id];
@@ -126,9 +157,9 @@ export function renderer(canvas, tr) {
       label(h.hp+'/'+h.max,x+98,12,7,'#ebe8ff','right');
       bar(c,x+25,15,73,4,h.hp/h.max,color);
       bar(c,x+25,22,46,2,1-h.cool/h.cooldown,'#ffca59');
-      bar(c,x+75,22,23,2,1-h.dash/1.6,'#91efff');
+      bar(c,x+75,22,23,2,1-h.dash/(h.talents?.includes('blink')?.75:1.6),'#91efff');
     }
-    label(tr('Зал ','Hall ')+g.room+' / '+ROOMS,352,20,10);
+    label(tr('Зал ','Hall ')+g.room+' / '+(g.limit||ROOMS),352,20,8);
     oval(c,387,16,4,5,'#f5a324');
     box(c,386,13,2,5,'#fff692');
     label(g.coins,401,20,10,'#ffd367');
@@ -136,7 +167,10 @@ export function renderer(canvas, tr) {
     const boss=g.enemies.find(e=>e.kind==='boss');
     if (boss) {
       bar(c,153,39,174,6,boss.hp/boss.max,'#e24064');
-      label(tr('Король склепа','Crypt King'),240,45,8);
+      label([tr('Матка роя','Brood Queen'),tr('Литейщик','Iron Giant')][g.act] || tr('Король склепа','Crypt King'),240,45,8);
+    } else if (g.map && g.phase==='fight') {
+      box(c,178,34,124,14,'#080b17df');
+      label(tr('Волна ','Wave ')+g.wave+'/'+(g.wave+g.reserve.length)+tr('   Врагов ','   Enemies ')+g.enemies.length,240,44,8);
     }
     const nearby=g.heroes.some(h=>h.hp && fallen(g,h));
     const down=g.heroes.some(h=>!h.hp);
