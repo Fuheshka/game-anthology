@@ -1,3 +1,4 @@
+import { fighter, hull, sentinel } from './art.js';
 import {
   BOSSES,
   DIFFS,
@@ -284,7 +285,7 @@ export function mount(container, api) {
             <div class="na-bannerSub" data-na="bannerSub"></div>
           </div>
 
-          <div class="na-overlay" data-na="ovMenu">
+          <div class="na-overlay" data-na="ovMenu" style="background:linear-gradient(#07052555,#08022288),url('${new URL('cover.webp', import.meta.url).href}') center/cover">
             <div class="na-panel">
               <div class="na-title">${t.titleLine1}<br>${t.titleLine2}</div>
               <div class="na-tag">${t.tag}</div>
@@ -412,6 +413,8 @@ export function mount(container, api) {
   const q = (name) => container.querySelector(`[data-na="${name}"]`);
   const stageEl = q('stage');
   const cv = q('cv');
+  const vista = new Image();
+  vista.src = new URL('./vista.webp', import.meta.url).href;
   const ctx = cv.getContext('2d', { alpha: false });
 
   let SX = 1;
@@ -1342,27 +1345,13 @@ export function mount(container, api) {
   }
 
   /* ============================== РЕНДЕР ============================== */
-  function drawShip(x, y, color, tilt, alpha = 1) {
+  function drawShip(x, y, color, tilt, alpha = 1, focus = false) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(tilt);
     ctx.globalAlpha = alpha;
     ctx.drawImage(dotSpr(color, 16), -32, -32, 64, 64);
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(0, -16);
-    ctx.lineTo(11, 10);
-    ctx.lineTo(0, 5);
-    ctx.lineTo(-11, 10);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,.7)';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(0, -4, 2.6, 0, TAU);
-    ctx.fill();
+    fighter(ctx, color, tilt, focus);
     ctx.restore();
   }
 
@@ -1413,7 +1402,7 @@ export function mount(container, api) {
     }
 
     const blink = p.inv > 0 ? (Math.sin(performance.now() / 40) > 0 ? 1 : 0.35) : 1;
-    drawShip(p.x, p.y, p.color, p.tilt, blink);
+    drawShip(p.x, p.y, p.color, p.tilt, blink, p.focus);
     ctx.save();
     if (p.focus) {
       ctx.globalAlpha = 0.9;
@@ -1632,6 +1621,7 @@ export function mount(container, api) {
         break;
       }
     }
+    hull(ctx, e.type, fl ? '#fff' : e.color, e.t);
     ctx.restore();
 
     if (e.big && e.hp < e.maxHp) {
@@ -1655,30 +1645,18 @@ export function mount(container, api) {
     ctx.translate(b.x + ox, b.y + oy);
     if (b.inv > 0 && b.dying <= 0) ctx.globalAlpha = 0.55 + Math.sin(performance.now() / 60) * 0.2;
     ctx.drawImage(dotSpr(col, b.r), -b.r * 2, -b.r * 2, b.r * 4, b.r * 4);
-    ctx.strokeStyle = b.flash > 0 ? '#fff' : col;
-    ctx.lineWidth = 6;
-    for (let k = 0; k < 6; k++) {
-      const a = b.t * 0.6 + (k * TAU) / 6;
+    sentinel(ctx, b, col);
+    // Tentacles are decorative. Keep the collision circle visible over the sprite.
+    if (b.dying <= 0) {
       ctx.beginPath();
-      ctx.arc(0, 0, b.r, a, a + 0.7);
+      ctx.arc(0, 0, b.r, 0, TAU);
+      ctx.strokeStyle = '#160e32';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.strokeStyle = b.flash > 0 ? '#fff' : col;
+      ctx.lineWidth = 2;
       ctx.stroke();
     }
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(255,255,255,.6)';
-    for (let k = 0; k < 3; k++) {
-      const a = -b.t * 0.9 + (k * TAU) / 3;
-      ctx.beginPath();
-      ctx.arc(0, 0, b.r * 0.62, a, a + 1.2);
-      ctx.stroke();
-    }
-    ctx.fillStyle = b.flash > 0 ? '#fff' : col;
-    ctx.beginPath();
-    ctx.arc(0, 0, b.r * 0.42 + Math.sin(b.t * 3) * 3, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(0, 0, b.r * 0.16, 0, TAU);
-    ctx.fill();
     ctx.restore();
   }
 
@@ -1817,6 +1795,12 @@ export function mount(container, api) {
     const shy = fx.shake > 0 ? rand(-fx.shake, fx.shake) : 0;
     ctx.setTransform(SX, 0, 0, SY, shx * SX, shy * SY);
     ctx.drawImage(neb, -30, -30, W + 60, H + 60);
+    if (vista.naturalWidth) {
+      ctx.save();
+      ctx.globalAlpha = 0.52;
+      ctx.drawImage(vista, 0, 0, W, H);
+      ctx.restore();
+    }
 
     ctx.save();
     for (const s of stars) {

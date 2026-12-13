@@ -1,3 +1,4 @@
+import { bullseye, landscape, ledge, springBall, tabby, tagText } from '../../src/ui/arcadeArt.js';
 import {
   BALL_R,
   CANVAS_HEIGHT,
@@ -112,6 +113,7 @@ export function mount(container, api) {
   `;
 
   const canvas = container.querySelector('.cc-canvas');
+  const paintScene = landscape(import.meta.url);
   const ctx = canvas.getContext('2d');
   const targetHud = container.querySelector('[data-role="cc-target"]');
   const timeHud = container.querySelector('[data-role="cc-time"]');
@@ -325,7 +327,10 @@ export function mount(container, api) {
       if (py > FLOOR_Y) break;
       ctx.fillStyle = `rgba(244, 114, 182, ${1 - i * 0.08})`;
       ctx.beginPath();
-      ctx.arc(px, py, 4.5 - i * 0.25, 0, Math.PI * 2);
+      ctx.arc(px, py, 5 - i * 0.22, 0, Math.PI * 2);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#291a48';
+      ctx.stroke();
       ctx.fill();
     }
   }
@@ -336,23 +341,7 @@ export function mount(container, api) {
     ctx.translate(ball.x, ball.y);
     ctx.rotate(ball.rot);
 
-    ctx.fillStyle = '#38bdf8';
-    ctx.beginPath();
-    ctx.arc(0, 0, BALL_R, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#e0f2fe';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    ctx.strokeStyle = '#0284c7';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-BALL_R, 0);
-    ctx.lineTo(BALL_R, 0);
-    ctx.moveTo(0, -BALL_R);
-    ctx.lineTo(0, BALL_R);
-    ctx.stroke();
-
+    springBall(ctx, BALL_R);
     ctx.restore();
   }
 
@@ -366,26 +355,7 @@ export function mount(container, api) {
       ctx.rotate(cat.aimAngle + Math.PI * 0.5);
     }
 
-    ctx.fillStyle = '#f472b6';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 14, 11, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(-10, -6);
-    ctx.lineTo(-13, -17);
-    ctx.lineTo(-3, -10);
-    ctx.moveTo(2, -10);
-    ctx.lineTo(10, -17);
-    ctx.lineTo(10, -6);
-    ctx.fill();
-
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.arc(4, -2, 2.5, 0, Math.PI * 2);
-    ctx.arc(10, -2, 2.5, 0, Math.PI * 2);
-    ctx.fill();
-
+    tabby(ctx, cat.state === 'flying');
     ctx.restore();
   }
 
@@ -406,14 +376,7 @@ export function mount(container, api) {
     ctx.fill();
 
     const deg = Math.round(Math.abs((cat.aimAngle * 180) / Math.PI));
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = 'bold 12px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(
-      `${t.gaugePrefix} ${deg}° | ${t.gaugePower} ${Math.round(cat.power * 100)}%`,
-      CANVAS_WIDTH * 0.5,
-      y + 30
-    );
+    tagText(ctx, `${t.gaugePrefix} ${deg}° | ${t.gaugePower} ${Math.round(cat.power * 100)}%`, CANVAS_WIDTH / 2, y + 32);
     ctx.textAlign = 'left';
   }
 
@@ -426,31 +389,12 @@ export function mount(container, api) {
       ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
     }
 
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
-    ctx.lineWidth = 1;
-    for (let gx = 60; gx < CANVAS_WIDTH; gx += 60) {
-      ctx.beginPath();
-      ctx.moveTo(gx, 0);
-      ctx.lineTo(gx, FLOOR_Y);
-      ctx.stroke();
-    }
-
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(0, FLOOR_Y, CANVAS_WIDTH, CANVAS_HEIGHT - FLOOR_Y);
-    ctx.fillStyle = '#475569';
-    ctx.fillRect(0, FLOOR_Y, CANVAS_WIDTH, 6);
-
+    paintScene(ctx, 0, '#213759', 0.36);
+    ledge(ctx, { x: 0, y: FLOOR_Y, w: CANVAS_WIDTH, h: CANVAS_HEIGHT - FLOOR_Y }, 'grass');
     for (const p of PLATFORMS) {
-      ctx.fillStyle = p.kind === 'bumper' ? '#10b981' : '#334155';
-      ctx.beginPath();
-      ctx.roundRect(p.x, p.y, p.w, p.h, 6);
-      ctx.fill();
+      ledge(ctx, p, 'grass');
       if (p.kind === 'bumper') {
-        ctx.fillStyle = '#a7f3d0';
-        ctx.font = 'bold 11px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(t.bounceText, p.x + p.w * 0.5, p.y - 6);
-        ctx.textAlign = 'left';
+        tagText(ctx, t.bounceText, p.x + p.w / 2, p.y - 6);
       }
     }
 
@@ -458,11 +402,11 @@ export function mount(container, api) {
       ctx.save();
       ctx.translate(target.x, target.y);
       if (target.isBomb) {
-        ctx.fillStyle = '#f43f5e';
+        ctx.fillStyle = '#42172e';
         ctx.beginPath();
         ctx.arc(0, 0, target.r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#fecdd3';
+        ctx.strokeStyle = '#ff4136';
         ctx.lineWidth = 2.5;
         ctx.stroke();
 
@@ -471,18 +415,7 @@ export function mount(container, api) {
         ctx.textAlign = 'center';
         ctx.fillText(t.bombText, 0, 4);
       } else {
-        ctx.fillStyle = '#fbbf24';
-        ctx.beginPath();
-        ctx.arc(0, 0, target.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#fef08a';
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-
-        ctx.fillStyle = '#0f172a';
-        ctx.beginPath();
-        ctx.arc(0, 0, target.r * 0.42, 0, Math.PI * 2);
-        ctx.fill();
+        bullseye(ctx, target.r);
       }
       ctx.restore();
     }

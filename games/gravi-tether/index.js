@@ -1,3 +1,4 @@
+import { adventurer, cable, pennant, landscape, ledge, tagText, crystal } from '../../src/ui/arcadeArt.js';
 import { EXPEDITIONS, BASE_FLOOR_Y, STAGE_WIDTH, getStageTheme } from './levels.js';
 import {
   CANVAS_HEIGHT,
@@ -144,6 +145,7 @@ export function mount(container, api) {
   `;
 
   const canvas = container.querySelector('.gt-canvas');
+  const paintScene = landscape(import.meta.url);
   const ctx = canvas.getContext('2d');
   const expBar = container.querySelector('.rc-level-bar');
   const stageHud = container.querySelector('[data-role="gt-stage"]');
@@ -461,32 +463,17 @@ export function mount(container, api) {
       ctx.stroke();
     }
 
-    ctx.fillStyle = player.color;
-    ctx.beginPath();
-    ctx.arc(0, 0, player.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = player.accent;
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.arc(-5, -3, 2.5, 0, Math.PI * 2);
-    ctx.arc(5, -3, 2.5, 0, Math.PI * 2);
-    ctx.fill();
+    adventurer(ctx, player, player === state.p2, 'space');
 
     if (player.pulseCd > 0) {
       const frac = 1 - player.pulseCd / 0.55;
       ctx.fillStyle = 'rgba(15, 23, 42, 0.7)';
-      ctx.fillRect(-12, -player.r - 4, 24, 3);
+      ctx.fillRect(-12, -player.r - 11, 24, 3);
       ctx.fillStyle = '#fde047';
-      ctx.fillRect(-12, -player.r - 4, 24 * frac, 3);
+      ctx.fillRect(-12, -player.r - 11, 24 * frac, 3);
     }
 
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = 'bold 12px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(tag, 0, -player.r - 8);
+    tagText(ctx, tag, 0, -player.r - 16);
     ctx.restore();
   }
 
@@ -539,19 +526,7 @@ export function mount(container, api) {
     const stIdx = getStageIndex(state);
     const theme = getStageTheme(stIdx);
 
-    ctx.fillStyle = theme.bg;
-    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
-    ctx.lineWidth = 1;
-    const gridStep = 64;
-    const offsetX = -(state.cameraX % gridStep);
-    for (let gx = offsetX; gx < CANVAS_WIDTH; gx += gridStep) {
-      ctx.beginPath();
-      ctx.moveTo(gx, 0);
-      ctx.lineTo(gx, CANVAS_HEIGHT);
-      ctx.stroke();
-    }
+    paintScene(ctx, state.cameraX, theme.bg, 0.36);
 
     ctx.save();
     ctx.translate(-state.cameraX, 0);
@@ -568,35 +543,12 @@ export function mount(container, api) {
       ctx.setLineDash([]);
     }
 
-    // Finish flag
-    ctx.fillStyle = '#2dd4bf';
-    ctx.fillRect(state.world.finishX, BASE_FLOOR_Y - 120, 8, 120);
-    ctx.beginPath();
-    ctx.moveTo(state.world.finishX + 8, BASE_FLOOR_Y - 120);
-    ctx.lineTo(state.world.finishX + 76, BASE_FLOOR_Y - 98);
-    ctx.lineTo(state.world.finishX + 8, BASE_FLOOR_Y - 76);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#99f6e4';
-    ctx.font = 'bold 13px system-ui, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(t.finishText, state.world.finishX - 20, BASE_FLOOR_Y - 132);
+    pennant(ctx, state.world.finishX, BASE_FLOOR_Y, true, t.finishText, 120);
 
     // Checkpoints
     for (const cp of state.world.checkpoints) {
       if (cp.x < state.cameraX - 100 || cp.x > state.cameraX + CANVAS_WIDTH + 100) continue;
-      ctx.fillStyle = cp.reached ? '#2dd4bf' : '#64748b';
-      ctx.fillRect(cp.x - 2, cp.y - 34, 4, 34);
-      ctx.beginPath();
-      ctx.moveTo(cp.x + 2, cp.y - 34);
-      ctx.lineTo(cp.x + 26, cp.y - 25);
-      ctx.lineTo(cp.x + 2, cp.y - 16);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = cp.reached ? '#ccfbf1' : '#94a3b8';
-      ctx.font = 'bold 11px system-ui, sans-serif';
-      ctx.fillText(`${t.cpShort} ${cp.id + 1}`, cp.x - 14, cp.y - 42);
+      pennant(ctx, cp.x, cp.y, cp.reached, `${t.cpShort} ${cp.id + 1}`);
     }
 
     // Platforms
@@ -628,29 +580,7 @@ export function mount(container, api) {
         ctx.translate((Math.random() - 0.5) * 5, (Math.random() - 0.5) * 3);
       }
 
-      let fill = '#64748b';
-      let stroke = '#cbd5e1';
-      if (pl.type === 'bounce') {
-        fill = '#10b981';
-        stroke = '#a7f3d0';
-      } else if (pl.type === 'crumble') {
-        fill = '#a855f7';
-        stroke = '#e9d5ff';
-      } else if (pl.type === 'ice') {
-        fill = '#38bdf8';
-        stroke = '#bae6fd';
-      } else if (pl.type === 'moving') {
-        fill = '#f59e0b';
-        stroke = '#fde68a';
-      }
-
-      ctx.fillStyle = fill;
-      ctx.beginPath();
-      ctx.roundRect(pl.x, pl.y, pl.w, pl.h, 6);
-      ctx.fill();
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+      ledge(ctx, pl, 'alloy');
 
       if (pl.type === 'ice') {
         ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
@@ -683,29 +613,15 @@ export function mount(container, api) {
       ctx.beginPath();
       ctx.arc(c.x, cy, c.r + 5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#fbbf24';
-      ctx.beginPath();
-      ctx.arc(c.x, cy, c.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
+      crystal(ctx, c.x, cy, c.r);
     }
 
     // Tether
     const { p1, p2 } = state;
     const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
     const slack = Math.max(0, (TETHER_LEN - dist) * 0.22);
-    const midX = (p1.x + p2.x) * 0.5;
-    const midY = (p1.y + p2.y) * 0.5 + slack;
-
     const pulsing = p1.pulseAnim > 0 || p2.pulseAnim > 0;
-    ctx.strokeStyle = pulsing ? '#fde047' : dist > TETHER_LEN * 0.88 ? '#fbbf24' : '#f1f5f9';
-    ctx.lineWidth = pulsing ? 5 : 3;
-    ctx.beginPath();
-    ctx.moveTo(p1.x, p1.y);
-    ctx.quadraticCurveTo(midX, midY, p2.x, p2.y);
-    ctx.stroke();
+    cable(ctx, p1, p2, slack, pulsing ? '#fde047' : dist > TETHER_LEN * 0.88 ? '#fbbf24' : '#26efff');
 
     drawPlayer(p1, t.p1Tag);
     drawPlayer(p2, t.p2Tag);

@@ -1,3 +1,4 @@
+import { bumper, football } from './art.js';
 import {
   ARENA_W,
   ARENA_H,
@@ -115,6 +116,8 @@ function detectLanguage() {
 }
 
 const canvas = document.getElementById('game');
+const vista = new Image();
+vista.src = new URL('./vista.webp', import.meta.url).href;
 const ctx = canvas.getContext('2d');
 const audio = createAudio();
 
@@ -644,21 +647,7 @@ function drawPlayer(player) {
     ctx.setLineDash([]);
   }
 
-  ctx.beginPath();
-  ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
-  ctx.fillStyle = player.color;
-  ctx.fill();
-
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = player.dashActiveTimer > 0 ? 'rgba(255, 255, 255, 0.75)' : 'rgba(0, 0, 0, 0.35)';
-  ctx.stroke();
-
-  const tipX = player.x + Math.cos(player.angle) * (player.r - 4);
-  const tipY = player.y + Math.sin(player.angle) * (player.r - 4);
-  ctx.beginPath();
-  ctx.arc(tipX, tipY, 3, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-  ctx.fill();
+  bumper(ctx, player);
 
   ctx.fillStyle = '#081018';
   ctx.font = 'bold 16px system-ui';
@@ -739,8 +728,14 @@ function draw(padCount) {
 
   ctx.fillStyle = '#111823';
   ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+  if (vista.naturalWidth) {
+    ctx.save();
+    ctx.globalAlpha = 0.53;
+    ctx.drawImage(vista, 0, 0, ARENA_W, ARENA_H);
+    ctx.restore();
+  }
 
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.strokeStyle = 'rgba(211, 255, 242, 0.48)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(ARENA_W / 2, 0);
@@ -863,21 +858,7 @@ function draw(padCount) {
       ctx.rotate(-ball.squashAngle);
     }
 
-    ctx.beginPath();
-    ctx.arc(0, 0, ball.r, 0, Math.PI * 2);
-    ctx.fillStyle = ball.powerTimer > 0 ? '#ff9d3b' : '#ffd75e';
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
-    ctx.stroke();
-
-    ctx.rotate(ball.angle);
-    ctx.strokeStyle = 'rgba(8, 16, 24, 0.28)';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(-ball.r + 3, 0);
-    ctx.lineTo(ball.r - 3, 0);
-    ctx.stroke();
+    football(ctx, ball);
     ctx.restore();
   }
 
@@ -905,6 +886,9 @@ function draw(padCount) {
   ctx.restore();
 
   // In-canvas HUD
+  ctx.fillStyle = '#061128ce';
+  ctx.fillRect(6, 7, matchState.config.mode === 'ffa' ? 82 : 148, matchState.config.mode === 'ffa' ? 76 : 54);
+  ctx.fillRect(ARENA_W-172, 7, 166, 30);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.font = '18px system-ui';

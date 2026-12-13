@@ -1,3 +1,4 @@
+import { adventurer, pennant, aquarium, landscape, ledge, plank, tagText } from '../../src/ui/arcadeArt.js';
 import { BIOMES, FINISH_X, TOTAL_STAGES, STAGE_LEN } from './levels.js';
 import {
   CANVAS_HEIGHT,
@@ -143,6 +144,7 @@ export function mount(container, api) {
   `;
 
   const canvas = container.querySelector('.dd-canvas');
+  const paintScene = landscape(import.meta.url);
   const ctx = canvas.getContext('2d');
   const stageText = container.querySelector('[data-role="dde-stage"]');
   const hpText = container.querySelector('[data-role="dde-hp"]');
@@ -613,24 +615,8 @@ export function mount(container, api) {
       ctx.stroke();
     }
 
-    ctx.fillStyle = player.color;
-    ctx.beginPath();
-    ctx.arc(0, 0, player.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = player.accent;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.arc(-6, -3, 2.8, 0, Math.PI * 2);
-    ctx.arc(6, -3, 2.8, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 12px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(label, 0, 4);
+    adventurer(ctx, player, label === '2', 'winter');
+    tagText(ctx, label, 0, -player.r - 11);
     ctx.restore();
   }
 
@@ -662,15 +648,7 @@ export function mount(container, api) {
       ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
     }
 
-    ctx.fillStyle = biome.bg;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    ctx.fillStyle = biome.strip;
-    for (let i = 0; i < 14; i++) {
-      const bx = (((i * 230 - cameraX * 0.25) % 3220) + 3220) % 3220 - 220;
-      const bh = 90 + (i % 4) * 55;
-      ctx.fillRect(bx, canvas.height - bh - 40, 125, bh + 40);
-    }
+    paintScene(ctx, cameraX, biome.bg, 0.32);
 
     ctx.save();
     ctx.translate(-cameraX, 0);
@@ -691,17 +669,7 @@ export function mount(container, api) {
     // Checkpoints
     for (const cp of world.checkpoints) {
       if (cp.x < cameraX - 80 || cp.x > cameraX + canvas.width + 80) continue;
-      ctx.fillStyle = cp.reached ? '#2dd4bf' : '#64748b';
-      ctx.fillRect(cp.x - 2, cp.y - 36, 4, 36);
-      ctx.beginPath();
-      ctx.moveTo(cp.x + 2, cp.y - 36);
-      ctx.lineTo(cp.x + 24, cp.y - 27);
-      ctx.lineTo(cp.x + 2, cp.y - 18);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = cp.reached ? '#ccfbf1' : '#94a3b8';
-      ctx.font = 'bold 11px system-ui, sans-serif';
-      ctx.fillText(`${t.cpShort} ${cp.id + 1}`, cp.x - 12, cp.y - 44);
+      pennant(ctx, cp.x, cp.y, cp.reached, `${t.cpShort} ${cp.id + 1}`);
     }
 
     // Coins
@@ -731,19 +699,7 @@ export function mount(container, api) {
       ctx.fillRect(rp.x - 7, ry - 2.5, 14, 5);
     }
 
-    // Finish flag
-    ctx.fillStyle = '#fbbf24';
-    ctx.fillRect(FINISH_X, 270, 6, 140);
-    ctx.fillStyle = '#10b981';
-    ctx.beginPath();
-    ctx.moveTo(FINISH_X + 6, 274);
-    ctx.lineTo(FINISH_X + 68, 295);
-    ctx.lineTo(FINISH_X + 6, 316);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#eef2ff';
-    ctx.font = 'bold 14px system-ui, sans-serif';
-    ctx.fillText(t.finishText, FINISH_X + 8, 260);
+    pennant(ctx, FINISH_X, 410, true, t.finishText, 140);
 
     // Platforms
     for (const plat of world.platforms) {
@@ -755,35 +711,8 @@ export function mount(container, api) {
         ctx.translate((Math.random() - 0.5) * 5, (Math.random() - 0.5) * 3);
       }
 
-      if (plat.type === 'bounce') {
-        ctx.fillStyle = '#10b981';
-        ctx.fillRect(plat.x, plat.y, plat.w, 12);
-        ctx.fillStyle = '#334155';
-        ctx.fillRect(plat.x, plat.y + 12, plat.w, plat.h - 12);
-        ctx.fillStyle = '#a7f3d0';
-        ctx.font = 'bold 12px system-ui, sans-serif';
-        ctx.fillText(t.bounceText, plat.x + 22, plat.y - 6);
-      } else if (plat.type === 'crumble') {
-        ctx.fillStyle = '#9333ea';
-        ctx.fillRect(plat.x, plat.y, plat.w, 12);
-        ctx.fillStyle = '#2e243d';
-        ctx.fillRect(plat.x, plat.y + 12, plat.w, 48);
-      } else if (plat.type === 'ice') {
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(plat.x, plat.y, plat.w, 12);
-        ctx.fillStyle = '#253952';
-        ctx.fillRect(plat.x, plat.y + 12, plat.w, plat.h - 12);
-      } else if (plat.type === 'moving') {
-        ctx.fillStyle = '#f59e0b';
-        ctx.fillRect(plat.x, plat.y, plat.w, 12);
-        ctx.fillStyle = '#3d3122';
-        ctx.fillRect(plat.x, plat.y + 12, plat.w, 44);
-      } else {
-        ctx.fillStyle = '#334155';
-        ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
-        ctx.fillStyle = '#475569';
-        ctx.fillRect(plat.x, plat.y, plat.w, 8);
-      }
+      ledge(ctx, plat, 'snow');
+      if (plat.type === 'bounce') tagText(ctx, t.bounceText, plat.x + plat.w / 2, plat.y - 7);
       ctx.restore();
     }
 
@@ -798,12 +727,7 @@ export function mount(container, api) {
     ctx.translate((a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
     ctx.rotate(angle);
 
-    ctx.fillStyle = '#d97706';
-    drawRoundedRect(ctx, -plankLen * 0.5, -6, plankLen, 12, 5);
-    ctx.fill();
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    plank(ctx, plankLen);
 
     const tankX = cargo.u * (plankLen * 0.44);
     const tankY = -6 - cargo.hop;
@@ -812,29 +736,7 @@ export function mount(container, api) {
     ctx.rotate(-angle * 0.45);
 
     const sloshAngle = Math.sin(performance.now() * 0.015) * waterSlosh * 0.25;
-    ctx.save();
-    ctx.rotate(sloshAngle);
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
-    drawRoundedRect(ctx, -22, -22, 44, 22, 5);
-    ctx.fill();
-
-    ctx.fillStyle = '#fb923c';
-    ctx.beginPath();
-    ctx.ellipse(cargo.fishX * 0.5, -11, 7, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    const tailDir = cargo.fishVx >= 0 ? -1 : 1;
-    ctx.beginPath();
-    ctx.moveTo(cargo.fishX * 0.5 + tailDir * 6, -11);
-    ctx.lineTo(cargo.fishX * 0.5 + tailDir * 12, -15);
-    ctx.lineTo(cargo.fishX * 0.5 + tailDir * 12, -7);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-
-    ctx.strokeStyle = cargo.hitCooldown > 0 ? '#f87171' : '#bae6fd';
-    ctx.lineWidth = 2.5;
-    drawRoundedRect(ctx, -24, -32, 48, 32, 5);
-    ctx.stroke();
+    aquarium(ctx, cargo, sloshAngle);
 
     if (cargo.hp < 85) {
       ctx.strokeStyle = 'rgba(255,255,255,0.75)';

@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Игры на двоих — Two-Player Anthology</title>
+    <title>Игры для друзей | DuoArcade</title>
     <meta
       name="description"
-      content="Одностраничная антология локальных браузерных игр для двоих на одном экране"
+      content="Браузерные игры для 1–4 игроков на одном экране. В некоторые игры можно играть вдвоём онлайн."
     />
     <link
       rel="icon"
@@ -19,8 +19,11 @@
     <div class="app-shell">
       <header class="topbar">
         <a class="brand" href="#/" data-role="brand-link">
-          <span class="brand-led" aria-hidden="true"></span>
-          <span class="brand-name" data-i18n="appTitle">Игры на двоих</span>
+          <svg width="40" height="30" viewBox="0 0 20 15" aria-hidden="true">
+            <path fill="#ffce50" d="M2 2h2V1h4v1h4V1h4v1h2v3h1v4h1v5h-5v-2h-2v-1H7v1H5v2H0V9h1V5h1z"/>
+            <path fill="#171329" d="M5 4h2v2h2v2H7v2H5V8H3V6h2zm7 3h2v2h-2zm3-3h2v2h-2z"/>
+          </svg>
+          <span class="brand-name">Duo<span>Arcade</span></span>
         </a>
 
         <div class="topbar-actions">
@@ -50,26 +53,30 @@
         <section class="catalog-view" data-view="catalog">
           <div class="shelf-header">
             <div class="shelf-title-block">
-              <h1 data-i18n="appTitle">Игры на двоих</h1>
+              <h1 data-i18n="appTitle">Игры для друзей</h1>
               <p class="shelf-subtitle" data-i18n="appSubtitle">
-                Мини-игры для двоих: на одной клавиатуре, по тачу или онлайн на двух устройствах
+                От 1 до 4 игроков на одном экране. Вдвоём можно и онлайн.
               </p>
-            </div>
-            <div class="shelf-counter">
-              <span data-i18n="gamesCount">Игр на полке</span>
-              <strong data-role="games-count">0</strong>
+              <button class="btn btn-primary random-game" type="button" data-role="random-game">
+                <svg width="21" height="21" viewBox="0 0 20 20" aria-hidden="true">
+                  <g transform="rotate(-14 10 10)" fill="currentColor">
+                    <rect x="2" y="2" width="16" height="16" rx="3"/>
+                    <path fill="var(--accent-amber)" d="M5 5h3v3H5zm7 7h3v3h-3zM9 9h2v2H9z"/>
+                  </g>
+                </svg>
+                <span data-i18n="randomGame">Случайная игра</span>
+              </button>
             </div>
           </div>
 
           <div class="filter-bar">
-            <input
-              type="search"
-              class="search-input"
-              data-role="search-input"
-              autocomplete="off"
-              placeholder="Найти игру для двоих..."
-            />
-            <div class="genre-tabs" role="tablist" data-role="genre-tabs"></div>
+            <div class="genre-tabs" role="group" data-role="genre-tabs"></div>
+            <label class="catalog-search">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/>
+              </svg>
+              <input type="search" class="search-input" data-role="search-input" autocomplete="off" placeholder="Найти игру" />
+            </label>
           </div>
 
           <div class="cartridge-grid" data-role="catalog-grid"></div>

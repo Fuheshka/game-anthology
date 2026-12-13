@@ -1,3 +1,4 @@
+import { singer } from './art.js';
 /**
  * Rhythm Duel — a two-player neon rhythm game for one keyboard.
  * Pure chart/judging rules live in ./logic.js; this file owns DOM, audio,
@@ -95,7 +96,7 @@ export function mount(container, api) {
         <div class="rd-stage" data-rd="stage">
           <canvas class="rd-cv" data-rd="cv"></canvas>
 
-          <div class="rd-overlay" data-rd="ov-menu">
+          <div class="rd-overlay" data-rd="ov-menu" style="background:linear-gradient(#07052555,#08022288),url('${new URL('cover.webp', import.meta.url).href}') center/cover">
             <div class="rd-panel rd-menu-panel">
               <div class="rd-title">${L.logo}</div>
               <div class="rd-tag">${L.tag}</div>
@@ -231,6 +232,8 @@ export function mount(container, api) {
     p2Panel: q('p2-panel')
   };
 
+  const vista = new Image();
+  vista.src = new URL('./vista.webp', import.meta.url).href;
   const ctx = el.cv.getContext('2d', { alpha: false });
   if (!ctx) {
     container.textContent = 'Canvas 2D is not supported in this browser.';
@@ -598,6 +601,7 @@ export function mount(container, api) {
     // the results snapshot, otherwise the panels and the result cards disagree.
     if (finished) return;
     p.counts[judge]++;
+    p.expression = { judge, at: performance.now() };
     if (judge === 'miss') {
       p.combo = 0;
       addPop(p, L.missJudge, '#ff4655');
@@ -1005,6 +1009,8 @@ export function mount(container, api) {
     const pulse = Math.max(0, 1 - beatPhase * 2.2);
     const px = speed;
     ctx.save();
+    ctx.fillStyle = '#07061bc9';
+    ctx.fillRect(p.x0, 0, FIELD_W, H);
     for (let lane = 0; lane < 4; lane++) {
       const x = p.x0 + lane * LANE_W;
       const gr = ctx.createLinearGradient(0, 0, 0, H);
@@ -1169,6 +1175,9 @@ export function mount(container, api) {
     ctx.fill();
     ctx.restore();
 
+    singer(ctx, cx - 163, cy + 70, 1, pulse, players[0]);
+    singer(ctx, cx + 163, cy + 70, -1, pulse, players[1]);
+
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (state === 'play' && t < 0) {
@@ -1243,6 +1252,12 @@ export function mount(container, api) {
     const shy = shake > 0 ? rand(-shake, shake) : 0;
     ctx.setTransform(SX, 0, 0, SY, shx * SX, shy * SY);
     ctx.drawImage(neb, -30, -30, W + 60, H + 60);
+    if (vista.naturalWidth) {
+      ctx.save();
+      ctx.globalAlpha = 0.46;
+      ctx.drawImage(vista, 0, 0, W, H);
+      ctx.restore();
+    }
     const t = state === 'play' || state === 'pause' || state === 'results' ? songTime() : 0;
     const beatPhase = t >= 0 ? (t / beatDur) % 1 : 0;
     if (state === 'play' && t >= 0) {

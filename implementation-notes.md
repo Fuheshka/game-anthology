@@ -50,6 +50,12 @@
 - The seed determines three chapters, each with three branching battles, an event and a guardian. The first chest and the first two guardians grant individual talent choices. Six other chests offer upgrades and relics, including kill healing and spell bursts. Single-use shrines offer healing, damage or protection depending on the chapter.
 - Defeating guardians permanently unlocks starting keepsakes in this browser. Use R / Y in the lobby to cycle them. T / X on a result screen repeats the same map and party. A new run clears temporary gear, talents, effects and resources.
 
+## Arcade catalog
+
+- The DuoArcade wordmark and original pixel valley belong to the catalog shell. Games keep their artwork, routes, and stage dimensions. The Latin and Cyrillic subsets of Russo One are served locally from @fontsource/russo-one 5.3.1 under the SIL Open Font License in styles/fonts.
+- Genre buttons reflect the registry. Random play uses only visible game links and is disabled for an empty result. Cards show a record only when one exists.
+- Check the Russian and English layouts at phone, tablet and desktop widths. Filter to a single game, launch it randomly and return to the filtered catalog. Check that a missing search term disables random play and reset restores the list.
+
 ## Online co-op latency
 
 - Guests advertise support for a second WebRTC channel in their ping. Regular snapshots use unordered delivery with no retransmissions once that channel opens. Input, actions, effects and immediate snapshots keep reliable delivery. One frame counter across both channels prevents late snapshots from rewinding the guest.
@@ -57,8 +63,24 @@
 - A changed guest input or action lets the next host update bypass the regular snapshot interval. Failed sends do not consume the interval or suppress another attempt to release a key.
 - During MQTT reconnects, keep only the latest guest input in a separate slot so a queued press cannot override a release.
 
+## Game covers and player counts
+
+- The ten new catalog illustrations are original ImageGen artwork exported as 800 × 400 WebP files. New games use games/<slug>/cover.webp by default. Rag Knights and Dungeon Rush retain their PNGs and Drunk Crew keeps the ship SVG.
+- Each localized format starts with the player count. The catalog covers one to four players locally and two online in supported games. Run node --test tests/catalog.test.js to check artwork paths and capacities against the registry.
+
+## In-game illustration pass
+
+- The ten games with new WebP covers now use separate scenery from two original ImageGen environment atlases. Each game loads only its own vista.webp relative to its module, including the Rocketball iframe. The covers remain static menu art.
+- Canvas characters reuse the ink, path cache and transform helpers from Rag Knights. Shared platformer shapes live in src/ui/arcadeArt.js. Hospital, rhythm, space combat and football drawing routines live alongside their games in art.js. Sprites follow the existing positions, collision radii and action timers. Art extends past the collision centre for details such as boots, hats and exhaust.
+- Visual checks should include a paired jump, a damaged bowl, anchor and impulse indicators, overlapping robots, the rhythm countdown, enemy fire, the hospital flashlight and powered shots. Compare against the game canvas, since menu covers do not exercise the draw loop.
+
 ## Room negotiation and guest prediction
 
 - Room peers send the first SDP after up to 350 ms of ICE gathering and forward later candidates to the other peer. The guest requests relay after eight seconds without an open data channel. Manual codes still gather candidates before encoding.
 - The host echoes the latest input identifier and how long it has been held. The guest replays recent unconfirmed ticks from a private copy of host state and smooths position corrections for the four platformers. Cat Catapult simulates aim and launch. Neon Abyss shares pilot movement with the host. Host messages own scores, damage and game outcomes. Two Minds remains turn-based.
 - Prediction stops after 700 ms without a snapshot. Regular relay snapshots run at about 8 Hz because the public EMQX path stalled at the previous 22 Hz in a two-client internet test. Input changes still request an earlier update. WebRTC keeps the 33 ms cadence.
+
+## Articulated characters
+
+- Platformer poses use travel distance, vertical speed, grounded transitions and the current action. A per-canvas WeakMap keeps the pose separate from replicated game state. Ignore old samples after a long frame gap or teleport. Test with node --test tests/pose.test.js.
+- The robot uses remaining tile travel. The cat extends its paws in flight. Hospital staff adjust their gait and grip, pilots change wing position on focus, singers react to judgments, and bumpers vent during dashes. These are visual cues only. Impact geometry and movement rules stay in the simulation.
