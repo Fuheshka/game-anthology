@@ -294,6 +294,7 @@ export function mount(container, api) {
         snap.gameState !== state.gameState ||
         Math.hypot(snap.p1.x - state.p1.x, snap.p1.y - state.p1.y) > 160;
       if (farJump) {
+        session.resetPrediction();
         if (snap.gameState === 'playing' && state.gameState !== 'playing') {
           particles = [];
         }
@@ -317,7 +318,7 @@ export function mount(container, api) {
         state.world.checkpoints.find((c) => c.id === snap.activeCpId) ?? state.world.checkpoints[0];
       guestTarget = snap;
 
-      const dist = getDistanceProgress(state);
+      const dist = getDistanceProgress(snap);
       if (dist > 0) api.submitScore(dist);
       syncHud();
     },
@@ -404,7 +405,7 @@ export function mount(container, api) {
     playTone(175, 'sawtooth', 0.16, 0.08, 85);
     syncHud();
     session.sendFx('restore');
-    session.sendSnapshot(buildSnapshot(), { immediate: true });
+    session.sendSnapshot(buildSnapshot(), { immediate: true, reset: true });
   }
 
   function resetGame() {
@@ -416,7 +417,7 @@ export function mount(container, api) {
     particles = [];
     syncHud();
     session.sendFx('reset');
-    session.sendSnapshot(buildSnapshot(), { immediate: true });
+    session.sendSnapshot(buildSnapshot(), { immediate: true, reset: true });
   }
 
   function clearKeys() {
@@ -507,7 +508,7 @@ export function mount(container, api) {
       if (ctrl.localGuestInput) session.syncGuestInput(ctrl.localGuestInput);
       if (guestTarget) {
         smoothEntity(state.p1, guestTarget.p1, dt);
-        smoothEntity(state.p2, guestTarget.p2, dt);
+        state.p2 = session.predictPlatformer(state, guestTarget, dt, stepExpedition, tryJump);
         state.cameraX += (guestTarget.cameraX - state.cameraX) * Math.min(1, dt * 18);
         state.shakeTime = Math.max(0, state.shakeTime - dt);
         state.bannerTimer = Math.max(0, state.bannerTimer - dt);

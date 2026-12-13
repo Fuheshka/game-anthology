@@ -317,6 +317,7 @@ export function mount(container, api) {
         snap.gameState !== state.gameState ||
         Math.hypot(snap.p1.x - state.p1.x, snap.p1.y - state.p1.y) > 160;
       if (farJump) {
+        session.resetPrediction();
         state.p1 = { ...snap.p1 };
         state.p2 = { ...snap.p2 };
         state.cameraY = snap.cameraY;
@@ -427,7 +428,7 @@ export function mount(container, api) {
     playTone(440, 'triangle', 0.12, 0.07, 620);
     syncHud();
     session.sendFx('selectLevel');
-    session.sendSnapshot(buildSnapshot(), { immediate: true });
+    session.sendSnapshot(buildSnapshot(), { immediate: true, reset: true });
   }
 
   function handleRollback() {
@@ -442,7 +443,7 @@ export function mount(container, api) {
     playTone(170, 'sawtooth', 0.18, 0.08, 80);
     syncHud();
     session.sendFx('rollback');
-    session.sendSnapshot(buildSnapshot(), { immediate: true });
+    session.sendSnapshot(buildSnapshot(), { immediate: true, reset: true });
   }
 
   function handleJumpOrPull(playerKey) {
@@ -834,7 +835,7 @@ export function mount(container, api) {
       if (ctrl.localGuestInput) session.syncGuestInput(ctrl.localGuestInput);
       if (guestTarget) {
         smoothEntity(state.p1, guestTarget.p1, dt);
-        smoothEntity(state.p2, guestTarget.p2, dt);
+        state.p2 = session.predictPlatformer(state, guestTarget, dt, stepRopeClimb, tryJumpOrPull);
         state.cameraY += (guestTarget.cameraY - state.cameraY) * Math.min(1, dt * 18);
         state.bannerTimer = Math.max(0, state.bannerTimer - dt);
         syncHud();
@@ -944,6 +945,7 @@ export function mount(container, api) {
 
     syncHud();
     session.sendSnapshot(buildSnapshot(), {
+      reset: events.rolledBack,
       immediate: events.won || events.rolledBack || Boolean(events.checkpointReached)
     });
     draw();

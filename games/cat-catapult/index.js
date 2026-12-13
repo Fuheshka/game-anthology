@@ -204,8 +204,11 @@ export function mount(container, api) {
       const resetOrMode =
         !guestTarget ||
         snap.gameState !== state.gameState ||
-        snap.cat.state !== state.cat.state ||
+        snap.cat.state !== guestTarget.cat.state ||
         Math.hypot(snap.ball.x - state.ball.x, snap.ball.y - state.ball.y) > 150;
+      if (!guestTarget || snap.gameState !== state.gameState || snap.timeLeft > state.timeLeft + 1) {
+        session.resetPrediction();
+      }
       if (resetOrMode) {
         if (snap.gameState === 'playing' && state.gameState !== 'playing') {
           particles = [];
@@ -301,7 +304,7 @@ export function mount(container, api) {
     lastTime = 0;
     syncHud();
     session.sendFx('restart');
-    session.sendSnapshot(buildSnapshot(), { immediate: true });
+    session.sendSnapshot(buildSnapshot(), { immediate: true, reset: true });
   }
 
   function drawAimPreview() {
@@ -541,7 +544,20 @@ export function mount(container, api) {
       if (ctrl.localGuestInput) session.syncGuestInput(ctrl.localGuestInput);
       if (guestTarget) {
         smoothEntity(state.ball, guestTarget.ball, dt);
-        smoothEntity(state.cat, guestTarget.cat, dt);
+        const projected = session.predictGuest(
+          () => guestTarget, dt,
+          (world, input, delta, action) => {
+            if (action === 'fire') world = fireCatapult(world).state;
+            return stepCatapult(world, {
+              aimDelta: input.move, powerDelta: Number(input.up) - Number(input.down)
+            }, delta).state;
+          }
+        );
+        state.cat = { ...projected.cat };
+        if (state.cat.state === 'riding') {
+          state.cat.x = state.ball.x;
+          state.cat.y = state.ball.y - BALL_R - 14;
+        }
         state.shakeTimer = Math.max(0, state.shakeTimer - dt);
         syncHud();
       }

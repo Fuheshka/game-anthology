@@ -130,6 +130,7 @@ export function createMqttRelay({
   let connectTimer = null;
   let pingTimer = null;
   const outbox = [];
+  let pendingInput = null;
 
   function clearTimers() {
     if (connectTimer !== null) {
@@ -151,6 +152,10 @@ export function createMqttRelay({
 
   function flushOutbox() {
     if (!ready || !ws || ws.readyState !== 1) return;
+    if (pendingInput) {
+      outbox.push(pendingInput);
+      pendingInput = null;
+    }
     while (outbox.length > 0) {
       const { topic, text } = outbox.shift();
       try {
@@ -261,12 +266,18 @@ export function createMqttRelay({
     tryNextBroker();
   }
 
-  function publish(topic, text) {
+  function publish(topic, text, { droppable = false, input = false } = {}) {
     if (closed) return false;
     if (!ready || !ws || ws.readyState !== 1) {
-      if (outbox.length < 32) outbox.push({ topic, text });
+      // A release must replace a queued press even when the event queue is full.
+      if (input) {
+        pendingInput = { topic, text };
+        return true;
+      }
+      if (!droppable && outbox.length < 32) outbox.push({ topic, text });
       return false;
     }
+    if (droppable && ws.bufferedAmount > 4096) return false;
     try {
       ws.send(buildPublishPacket(topic, text));
       return true;
@@ -280,6 +291,7 @@ export function createMqttRelay({
     ready = false;
     clearTimers();
     outbox.length = 0;
+    pendingInput = null;
     if (ws) {
       try {
         ws.onopen = null;

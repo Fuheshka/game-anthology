@@ -10,6 +10,7 @@ import {
   createNeonAbyssState,
   enterEndlessMode,
   lerp,
+  movePilot,
   startNewRun,
   stepNeonAbyss,
   targetPlayer,
@@ -1210,13 +1211,16 @@ export function mount(container, api) {
     },
     onSnapshot(snap) {
       const prevMode = gameState.mode;
+      if (prevMode !== snap.mode || guestTarget?.players[1]?.downed !== snap.players[1]?.downed) {
+        session.resetPrediction();
+      }
       guestTarget = snap;
       gameState.mode = snap.mode;
       gameState.diffKey = snap.diffKey;
       gameState.diff = DIFFS[snap.diffKey] || DIFFS.norm;
       gameState.waveCtl = snap.waveCtl;
       gameState.run = snap.run;
-      gameState.players = snap.players;
+      gameState.players = snap.players.slice();
       gameState.enemies = snap.enemies;
       gameState.boss = snap.boss;
       gameState.pbullets = snap.pbullets;
@@ -1279,7 +1283,7 @@ export function mount(container, api) {
     setBanner(t.prepare, sub, '');
     sfx.wave();
     session.sendFx('banner', { title: t.prepare, sub, cls: '' });
-    session.sendSnapshot(buildSnapshot(), { immediate: true });
+    session.sendSnapshot(buildSnapshot(), { immediate: true, reset: true });
   }
 
   function enterEndless() {
@@ -1292,7 +1296,7 @@ export function mount(container, api) {
     setBanner(t.infinityWord, t.infinitySub, '');
     sfx.wave();
     session.sendFx('banner', { title: t.infinityWord, sub: t.infinitySub, cls: '' });
-    session.sendSnapshot(buildSnapshot(), { immediate: true });
+    session.sendSnapshot(buildSnapshot(), { immediate: true, reset: true });
   }
 
   function togglePause() {
@@ -2074,7 +2078,7 @@ export function mount(container, api) {
       const p2Up = isKeyDown('KeyW') || isKeyDown('ArrowUp');
       const p2Down = isKeyDown('KeyS') || isKeyDown('ArrowDown');
       const p2Focus = isKeyDown('ShiftLeft') || isKeyDown('ShiftRight');
-      session.syncGuestInput({ move: p2X, up: p2Up, down: p2Down });
+      session.syncGuestInput({ move: p2X, up: p2Up, down: p2Down, focus: p2Focus });
       if (p2Focus !== lastGuestFocus) {
         lastGuestFocus = p2Focus;
         session.sendAction('focus', { v: p2Focus });
@@ -2317,6 +2321,15 @@ export function mount(container, api) {
 
     if (session.isGuest()) {
       buildInputs();
+      const pilot = guestTarget?.players[1];
+      if (gameState.mode === 'play' && pilot && !pilot.downed) {
+        gameState.players[1] = session.predictGuest(
+          () => ({ ...pilot }), dt,
+          (p, input, delta) => movePilot(p, {
+            moveX: input.move, moveY: Number(input.down) - Number(input.up), focus: input.focus
+          }, delta)
+        );
+      }
       updateFxLists(dt);
     } else if (gameState.mode === 'play') {
       const inputs = buildInputs();
