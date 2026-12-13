@@ -47,6 +47,9 @@ const els = {
   hudBestLabel: document.querySelector('[data-role="hud-best-label"]'),
   hudBestValue: document.querySelector('[data-role="hud-best-value"]'),
   restartBtn: document.querySelector('[data-role="restart-btn"]'),
+  fullscreenBtn: document.querySelector('[data-role="fullscreen-btn"]'),
+  fsExitBtn: document.querySelector('[data-role="fs-exit-btn"]'),
+  consoleWell: document.querySelector('.console-well'),
   modeSwitch: document.querySelector('[data-role="mode-switch"]'),
   onlinePanel: document.querySelector('[data-role="online-panel"]'),
   gameMount: document.querySelector('[data-role="game-mount"]'),
@@ -118,6 +121,7 @@ function applyStaticTranslations() {
   els.soundBtn.textContent = audio.isMuted() ? t('soundOff') : t('soundOn');
   els.soundBtn.setAttribute('aria-pressed', String(audio.isMuted()));
   els.langBtn.textContent = state.lang === 'ru' ? 'EN' : 'RU';
+  syncFullscreenUi();
 }
 
 function renderGenreTabs() {
@@ -167,6 +171,68 @@ function renderCatalog() {
       <a class="btn btn-primary" href="${buildGameHash(game.id)}">${t('play')}</a>
     `;
     els.catalogGrid.appendChild(card);
+  }
+}
+
+function isNativeFullscreen() {
+  return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+function isStageFullscreen() {
+  return isNativeFullscreen() || els.consoleWell?.classList.contains('is-pseudo-fullscreen');
+}
+
+function syncFullscreenUi() {
+  if (!els.consoleWell || !els.fullscreenBtn) return;
+  const active = isStageFullscreen();
+  els.consoleWell.classList.toggle('is-fullscreen', active);
+  els.fullscreenBtn.textContent = active ? t('fullscreenExit') : t('fullscreenEnter');
+  els.fullscreenBtn.setAttribute('aria-pressed', String(active));
+
+  const frame = els.gameMount.querySelector('.stage-iframe');
+  if (frame && active) {
+    frame.style.height = '';
+  }
+}
+
+async function enterFullscreen() {
+  if (!els.consoleWell) return;
+  const req = els.consoleWell.requestFullscreen || els.consoleWell.webkitRequestFullscreen;
+  if (typeof req === 'function') {
+    try {
+      await req.call(els.consoleWell);
+      syncFullscreenUi();
+      return;
+    } catch {
+      // Fallback to CSS pseudo-fullscreen if blocked by browser policy
+    }
+  }
+  els.consoleWell.classList.add('is-pseudo-fullscreen');
+  syncFullscreenUi();
+  window.dispatchEvent(new Event('resize'));
+}
+
+async function exitFullscreen() {
+  if (isNativeFullscreen()) {
+    const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+    if (typeof exitFn === 'function') {
+      try {
+        await exitFn.call(document);
+      } catch {
+        // Ignore exit error
+      }
+    }
+  }
+  els.consoleWell?.classList.remove('is-pseudo-fullscreen');
+  syncFullscreenUi();
+  window.dispatchEvent(new Event('resize'));
+}
+
+function toggleFullscreen() {
+  if (isStageFullscreen()) {
+    exitFullscreen();
+  } else {
+    enterFullscreen();
   }
 }
 
@@ -233,12 +299,53 @@ async function openGame(gameId, { room = null } = {}) {
     frame.src = game.entry;
     frame.title = game.title[state.lang];
     frame.setAttribute('loading', 'eager');
+    frame.setAttribute('allowfullscreen', '');
+    frame.setAttribute('allow', 'fullscreen; gamepad');
+
+    let resizeObserver = null;
+    const fitIframeHeight = () => {
+      if (isStageFullscreen()) {
+        frame.style.height = '';
+        return;
+      }
+      try {
+        const doc = frame.contentDocument;
+        if (!doc) return;
+        const measured = Math.max(
+          doc.documentElement?.scrollHeight || 0,
+          doc.body?.scrollHeight || 0
+        );
+        if (measured > 0) {
+          frame.style.height = `${Math.max(600, measured)}px`;
+        }
+      } catch {
+        // Ignore cross-origin frame access
+      }
+    };
+
+    frame.addEventListener('load', () => {
+      fitIframeHeight();
+      try {
+        const doc = frame.contentDocument;
+        if (doc && typeof ResizeObserver === 'function') {
+          resizeObserver = new ResizeObserver(fitIframeHeight);
+          resizeObserver.observe(doc.documentElement);
+        }
+      } catch {
+        // Ignore cross-origin frame access
+      }
+    });
+
     els.gameMount.appendChild(frame);
     state.activeInstance = {
       restart() {
         frame.src = game.entry;
       },
       unmount() {
+        if (resizeObserver) {
+          resizeObserver.disconnect();
+          resizeObserver = null;
+        }
         frame.src = 'about:blank';
       }
     };
@@ -284,6 +391,9 @@ async function openGame(gameId, { room = null } = {}) {
 }
 
 function showCatalog() {
+  if (isStageFullscreen()) {
+    exitFullscreen();
+  }
   unmountActiveGame();
   net.setMode('local');
   els.stageView.classList.add('is-hidden');
@@ -320,6 +430,26 @@ els.restartBtn.addEventListener('click', () => {
   if (state.activeInstance && typeof state.activeInstance.restart === 'function') {
     state.activeInstance.restart();
   }
+});
+
+els.fullscreenBtn?.addEventListener('click', () => {
+  audio.playClick();
+  toggleFullscreen();
+});
+
+els.fsExitBtn?.addEventListener('click', () => {
+  audio.playClick();
+  exitFullscreen();
+});
+
+document.addEventListener('fullscreenchange', () => {
+  syncFullscreenUi();
+  window.dispatchEvent(new Event('resize'));
+});
+
+document.addEventListener('webkitfullscreenchange', () => {
+  syncFullscreenUi();
+  window.dispatchEvent(new Event('resize'));
 });
 
 els.soundBtn.addEventListener('click', () => {

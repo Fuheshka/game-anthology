@@ -208,6 +208,58 @@ export const GAMES = [
       ru: 'И1: A S D F · И2: ← ↓ ↑ → · Esc/P пауза · R рестарт.',
       en: 'P1: A S D F · P2: ← ↓ ↑ → · Esc/P pause · R restart.'
     }
+  },
+  {
+    id: 'dont-wake-patient',
+    mode: 'module',
+    entry: './games/dont-wake-patient/index.js',
+    genre: 'coop',
+    players: 3,
+    accent: '#57e389',
+    scoreMode: 'max',
+    scoreUnit: { ru: 'очк.', en: 'pts' },
+    format: {
+      ru: '5 смен · 1–3P стелс-кооп',
+      en: '5 shifts · 1–3P stealth co-op'
+    },
+    title: {
+      ru: 'Не разбуди пациента',
+      en: "Don't Wake the Patient"
+    },
+    description: {
+      ru: 'Стелс-кооп на 5 больничных смен: несите спящих пациентов разных типов вдвоём или втроём через стекло, лужи, скрип и лучи датчиков с динамическими тенями фонариков.',
+      en: '5-shift stealth co-op: carry sleeping patient archetypes through creaky floors, broken glass, puddles, and motion sensors with raycasted flashlight shadows.'
+    },
+    controls: {
+      ru: 'P1: геймпад 1 / стрелки + Enter + RShift + M · P2: геймпад 2 / IJKL + O + U + P · P3: WASD + E + LShift + Q · F свет · R рестарт.',
+      en: 'P1: pad 1 / Arrows + Enter + RShift + M · P2: pad 2 / IJKL + O + U + P · P3: WASD + E + LShift + Q · F lights · R restart.'
+    }
+  },
+  {
+    id: 'rocketball',
+    mode: 'iframe',
+    entry: './games/rocketball/index.html',
+    genre: 'versus',
+    players: 4,
+    accent: '#ffd75e',
+    scoreMode: 'max',
+    scoreUnit: { ru: 'гол.', en: 'goals' },
+    format: {
+      ru: '1–4P · боты · геймпады',
+      en: '1–4P · AI bots · gamepads'
+    },
+    title: {
+      ru: 'Ракетбол',
+      en: 'Rocketball'
+    },
+    description: {
+      ru: 'Аркадный кибер-футбол (FFA 3P, 2v2, 1v1) со скошенными углами, мощным ударом с рывка, буст-падами, бонусами (Турбо, Гигант, Магнит, Нова), овертаймом и умными ботами.',
+      en: 'Arcade cyber-arena ball (FFA 3P, 2v2, 1v1) with chamfered walls, dash power-shots, boost pads, power-ups (Turbo, Giant, Magnet, Nova), golden-goal overtime, and AI bots.'
+    },
+    controls: {
+      ru: 'P1: стрелки + Enter / Геймпад 1 · P2: WASD + Space / Геймпад 2 · P3: IJKL + O / Геймпад 3 · P4: TFGH + Y · P пауза · R рестарт · M звук.',
+      en: 'P1: Arrows + Enter / Pad 1 · P2: WASD + Space / Pad 2 · P3: IJKL + O / Pad 3 · P4: TFGH + Y · P pause · R restart · M mute.'
+    }
   }
 ];
 
