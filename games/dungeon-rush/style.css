@@ -1,0 +1,125 @@
+.dr-game {
+  position: relative;
+  width: min(100%, max(710px, calc((100dvh - 237px) * 16 / 9)));
+  aspect-ratio: 16/9;
+  align-self: center;
+  container-type: inline-size;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #080b19;
+  color: #fff3d8;
+  font-family: system-ui, sans-serif;
+  user-select: none;
+}
+.dr-game canvas, .dr-menu {
+  width:100%;
+  height:100%;
+  position:absolute;
+  inset:0;
+}
+.dr-game canvas { image-rendering: pixelated; }
+.dr-menu { text-align:center; font-weight:650; font-size:1.55cqw; line-height:1.25; }
+.dr-menu button {
+  padding:0;
+  color:inherit;
+  background:none;
+  border:0;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+.dr-menu button:focus-visible { outline: .25cqw solid #fff6d9; outline-offset: .32cqw; }
+.dr-title {
+  position:absolute;
+  inset:3% 0 auto;
+  font: bold 4.55cqw/1.1 Georgia, 'Times New Roman', serif;
+  letter-spacing:-.1cqw;
+  color:#fff2c6;
+  text-shadow:0 .3cqw #ae6235, 0 .55cqw #231326, 0 .7cqw 1cqw #080a19;
+}
+.dr-sub {
+  position:absolute;
+  inset:14.2% 0 auto;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:1.3cqw;
+  color:#ffdc8f;
+  text-shadow:0 .2cqw .35cqw #0b0b1c;
+  letter-spacing:.11cqw;
+}
+.dr-sub::before,.dr-sub::after { content:""; width:7cqw; height:1px; background: #eeac50; }
+.dr-slot { position:absolute; left:var(--left); transform:translateX(-50%); top:22%; width:26%; height:50%; }
+.dr-device {
+  display:inline-block;
+  border:1px solid color-mix(in srgb, var(--tone) 60%, transparent);
+  background:#0b1023f2;
+  color:var(--tone);
+  border-radius:.45cqw;
+  padding:.32cqw 1cqw;
+  font-size:1.42cqw;
+}
+.dr-menu .dr-arrow {
+  position:absolute;
+  top:32%;
+  width:5cqw;
+  height:6cqw;
+  background:#0c1021c9;
+  clip-path:polygon(0 50%,50% 0,100% 50%,50% 100%);
+  color:#fff1c5;
+  font:bold 4cqw/1 monospace;
+  padding-bottom:.6cqw;
+}
+.dr-menu .dr-arrow:first-of-type { left:.3cqw; }
+.dr-menu .dr-arrow:last-of-type { right:.3cqw; }
+.dr-menu .dr-arrow:hover,.dr-menu .dr-arrow:focus-visible { background:#ffcb60; color:#1e1523; }
+.dr-role { position:absolute; top:76%; width:100%; font-size:2.55cqw; font-weight:850; color:var(--tone); text-shadow:0 .24cqw #0a0d1c; }
+.dr-skill { position:absolute; top:90%; width:100%; color:#cfd5e8; }
+.dr-menu .dr-action {
+  display:inline-flex;
+  justify-content:center;
+  align-items:center;
+  gap:1.8cqw;
+  min-width:30cqw;
+  height:5.9cqw;
+  padding:0 2.2cqw;
+  background:linear-gradient(#ffda77,#ffb536);
+  box-shadow:inset 0 .32cqw #fff1ac,inset 0 -.32cqw #efa135,0 .45cqw #9d5025,0 .8cqw #080b1b;
+  border-radius:.55cqw;
+  color:#261629;
+  font-weight:850;
+  font-size:2.05cqw;
+}
+.dr-menu .dr-action:hover { filter:brightness(1.13); }
+.dr-menu .dr-action:active { transform:translateY(.3cqw); }
+.dr-action small { border:1px solid #86491887; border-radius:.4cqw; padding:.16cqw .55cqw; font-size:1.4cqw; }
+.dr-go { position:absolute; inset:78% 0 auto; }
+.dr-hint { position:absolute; inset:auto 0 3%; color:#bac4da; font-size:1.42cqw; font-weight:500; }
+.dr-overlay {
+  position:absolute;
+  inset:0;
+  background:#080a1be8;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:2.5cqw;
+}
+.dr-overlay strong { font: bold 4.4cqw/1.1 Georgia,serif; color:#ffda88; }
+.dr-overlay p { margin:0; color:#d2d8ed; font-size:1.85cqw; white-space:pre-line; line-height:1.7; }
+.dr-menu .dr-choice { width:24cqw; height:13cqw; background:#202741; border:.22cqw solid #545e84; border-radius:.65cqw; }
+.dr-choice b { display:block; color:#ffd279; font-size:2.3cqw; margin-bottom:1cqw; }
+.dr-choices { display:flex; gap:1.8cqw; }
+.dr-choices .dr-selected, .dr-choice:hover { border-color:#ffd279; background:#38304a; }
+.dr-menu .dr-return { color:#d3dcf5; padding:.6cqw; text-decoration:underline; }
+.dr-menu .dr-pause { position:absolute; top:0; right:0; width:5%; height:11.85%; font-size:1.9cqw; color:#e6ddcd; }
+
+.console-well:is(.is-fullscreen,.is-pseudo-fullscreen,:fullscreen) .dr-game {
+  width:min(100%, calc((100dvh - 24px) * 16 / 9));
+}
+.dr-menu .dr-pause:hover { background:#ffffff22; }
+.console-well:has(.dr-game) .fs-exit-btn {
+  top:auto;
+  bottom:12px;
+  padding:4px 9px;
+}

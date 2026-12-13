@@ -5,6 +5,12 @@
 export function renderCartridgeSvg(game) {
   const accent = game.accent || '#f59e0b';
 
+  if (game.id === 'dungeon-rush') {
+    return `<svg viewBox="0 0 240 120" class="cart-svg" aria-hidden="true">
+      <image href="./games/dungeon-rush/cover.png" width="240" height="120"/>
+    </svg>`;
+  }
+
   if (game.id === 'rag-knights') {
     return `<svg viewBox="0 0 240 120" class="cart-svg" aria-hidden="true">
       <image href="./games/rag-knights/cover.png" width="240" height="120"/>
