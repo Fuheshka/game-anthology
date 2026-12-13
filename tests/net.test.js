@@ -10,6 +10,7 @@ import {
   normalizeRoomCode
 } from '../src/core/net.js';
 import {
+  createMqttRelay,
   buildConnectPacket,
   buildPublishPacket,
   buildSubscribePacket,
@@ -23,7 +24,8 @@ import {
   resolveControls
 } from '../src/core/coopSession.js';
 
-function createMockNetworkEnv() {
+function createMockNetworkEnv({ stall = false } = {}) {
+  const peers = [];
   const channels = new Map();
 
   class MockBroadcastChannel {
@@ -77,8 +79,11 @@ function createMockNetworkEnv() {
 
   const pendingOffers = new Map();
 
+  const streams = [];
   class MockRTCPeerConnection {
     constructor() {
+      peers.push(this);
+      this.candidates = [];
       this.iceGatheringState = 'complete';
       this.signalingState = 'stable';
       this.connectionState = 'new';
@@ -97,7 +102,20 @@ function createMockNetworkEnv() {
     removeEventListener(ev, fn) {
       this._listeners.get(ev)?.delete(fn);
     }
-    createDataChannel(label) {
+    createDataChannel(label, options) {
+      if (this.connectionState === 'connected') {
+        const channel = new MockDataChannel(label);
+        const peer = new MockDataChannel(label);
+        channel.peer = peer;
+        peer.peer = channel;
+        streams.push({ channel, options });
+        queueMicrotask(() => {
+          channel.readyState = peer.readyState = 'open';
+          offerToGuest.get(this).ondatachannel({ channel: peer });
+          channel.onopen?.();
+        });
+        return channel;
+      }
       this._dc = new MockDataChannel(label);
       return this._dc;
     }
@@ -115,6 +133,10 @@ function createMockNetworkEnv() {
       } else {
         this.signalingState = 'stable';
       }
+    }
+    async addIceCandidate(candidate) {
+      assert.ok(this.remoteDescription);
+      this.candidates.push(candidate);
     }
     async setRemoteDescription(desc) {
       this.remoteDescription = desc;
@@ -149,7 +171,7 @@ function createMockNetworkEnv() {
       offerToGuest.set(this._remotePc, this);
     } else if (desc.type === 'answer') {
       const guestPc = offerToGuest.get(this);
-      if (guestPc && this._dc) {
+      if (guestPc && this._dc && !stall) {
         const guestDc = new MockDataChannel(this._dc.label);
         this._dc.peer = guestDc;
         guestDc.peer = this._dc;
@@ -167,6 +189,8 @@ function createMockNetworkEnv() {
   };
 
   return {
+    streams,
+    peers,
     BroadcastChannelImpl: MockBroadcastChannel,
     RTCPeerConnectionImpl: MockRTCPeerConnection,
     EventSourceImpl: null,
@@ -399,4 +423,146 @@ test('netManager falls back seamlessly to relay when WebRTC is unavailable', asy
 
   hostNoRtc.setMode('local');
   guestWithRtc.setMode('local');
+});
+
+test('late WebRTC frames cannot rewind a restart or block reliable actions', async (t) => {
+  const env = createMockNetworkEnv();
+  const host = createNetManager(env);
+  const guest = createNetManager(env);
+  t.after(() => { host.setMode('local'); guest.setMode('local'); });
+  const received = [];
+  guest.onMessage((m) => received.push(m));
+  await host.hostRoom('LAG123');
+  await guest.joinRoom('LAG123');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(env.streams.length, 1);
+  const [{ channel, options }] = env.streams;
+  assert.equal(options.ordered, false);
+  assert.equal(options.maxRetransmits, 0);
+  const delayed = [];
+  channel.send = (data) => delayed.push(data);
+  assert.ok(host.sendPacket({ t: 'snap', d: 1 }, { droppable: true }));
+  assert.equal(delayed.length, 1);
+  channel.bufferedAmount = 50000;
+  assert.equal(host.sendPacket({ t: 'snap', d: 2 }, { droppable: true }), false);
+  host.sendPacket({ t: 'snap', d: 3 });
+  host.sendPacket({ t: 'fx', name: 'jump' });
+  await Promise.resolve();
+  channel.peer.onmessage({ data: delayed[0] });
+  assert.deepEqual(received, [{ t: 'snap', d: 3 }, { t: 'fx', name: 'jump' }]);
+  host.setMode('local');
+  assert.equal(channel.readyState, 'closed');
+});
+
+test('MQTT skips transient frames while offline or backed up', (t) => {
+  let socket;
+  const sent = [];
+  class Socket {
+    constructor() { socket = this; this.readyState = 1; }
+    send(bytes) { sent.push(bytes); }
+    close() {}
+  }
+  const relay = createMqttRelay({ clientId: 'test', topics: ['g'], WebSocketImpl: Socket });
+  t.after(() => relay.close());
+  relay.publish('g', 'old', { droppable: true });
+  relay.publish('g', 'restart');
+  socket.onmessage({ data: new Uint8Array([0x90, 3, 0, 1, 0]) });
+  assert.deepEqual(sent, [buildPublishPacket('g', 'restart')]);
+  socket.bufferedAmount = 100; // Small FX message sent in the same tick.
+  assert.ok(relay.publish('g', 'current', { droppable: true }));
+  socket.bufferedAmount = 50000;
+  assert.equal(relay.publish('g', 'old', { droppable: true }), false);
+  assert.equal(relay.publish('g', 'jump'), true);
+});
+
+test('changed input gets the next host frame and failed releases retry', (t) => {
+  t.mock.method(performance, 'now', () => 100);
+  let message;
+  let role = 'host';
+  let send = true;
+  const net = {
+    getSnapshot: () => ({ mode: 'online', role, connected: true, transport: 'relay' }),
+    onMessage(fn) { message = fn; },
+    onStatus() {},
+    sendPacket: () => send
+  };
+  const session = createCoopSession({ net });
+  assert.ok(session.sendSnapshot({}));
+  message({ t: 'in', d: { move: 1 } });
+  assert.ok(session.sendSnapshot({}));
+  message({ t: 'in', d: { move: 1 } });
+  assert.equal(session.sendSnapshot({}), false);
+  role = 'guest';
+  send = false;
+  assert.equal(session.syncGuestInput({ move: 0 }), false);
+  send = true;
+  assert.ok(session.syncGuestInput({ move: 0 }));
+});
+
+test('MQTT reconnect delivers only the latest guest input even with a full outbox', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let socket;
+  const moves = [];
+  class Socket {
+    constructor() { socket = this; this.readyState = 1; }
+    send(bytes) {
+      const [pkt] = parseMqttPackets(bytes).packets;
+      const { topic, text } = decodePublishBody(pkt.flags, pkt.body);
+      if (topic === 'g') moves.push(JSON.parse(text).d.move);
+    }
+    close() {}
+  }
+  const relay = createMqttRelay({ clientId: 'guest', topics: ['h'], WebSocketImpl: Socket });
+  t.after(() => relay.close());
+  const guest = createCoopSession({ net: {
+    getSnapshot: () => ({ mode: 'online', role: 'guest', connected: true }),
+    onMessage() {},
+    onStatus() {},
+    sendPacket: (packet) => relay.publish('g', JSON.stringify(packet), { input: true })
+  } });
+  const ready = () => socket.onmessage({ data: new Uint8Array([0x90, 3, 0, 1, 0]) });
+  ready();
+  guest.syncGuestInput({ move: 0 });
+  socket.onclose();
+  guest.syncGuestInput({ move: 1 });
+  for (let i = 0; i < 32; i++) relay.publish('other', 'event');
+  guest.syncGuestInput({ move: 0 });
+  t.mock.timers.tick(900);
+  ready();
+  assert.deepEqual(moves, [0, 0]);
+});
+
+test('room peers exchange late ICE candidates and fall back if ICE stalls', async (t) => {
+  const env = createMockNetworkEnv({ stall: true });
+  const host = createNetManager(env);
+  const guest = createNetManager({ ...env, rtcTimeoutMs: 40 });
+  t.after(() => { host.disconnect(); guest.disconnect(); });
+  await host.hostRoom('LATE42');
+  const late = { candidate: 'late-host', sdpMid: '0' };
+  env.peers[0].onicecandidate?.({ candidate: { toJSON: () => late } });
+  await guest.joinRoom('LATE42');
+  await new Promise((resolve) => setImmediate(resolve));
+  const other = { candidate: 'late-guest', sdpMid: '0' };
+  env.peers[1].onicecandidate?.({ candidate: other });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(env.peers[1].candidates, [late]);
+  assert.deepEqual(env.peers[0].candidates, [other]);
+  await new Promise((resolve) => setTimeout(resolve, 65));
+  assert.equal(host.getSnapshot().transport, 'relay');
+  assert.equal(guest.getSnapshot().transport, 'relay');
+  assert.ok(env.peers.every((peer) => peer.connectionState === 'closed'));
+});
+
+test('leaving a stalled room cancels the guest fallback', async (t) => {
+  const env = createMockNetworkEnv({ stall: true });
+  const host = createNetManager(env);
+  const guest = createNetManager({ ...env, rtcTimeoutMs: 20 });
+  t.after(() => { host.disconnect(); guest.disconnect(); });
+  await host.hostRoom('QUIT42');
+  await guest.joinRoom('QUIT42');
+  await new Promise((resolve) => setImmediate(resolve));
+  guest.disconnect();
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(guest.getSnapshot().status, 'idle');
+  assert.equal(host.getSnapshot().connected, false);
 });

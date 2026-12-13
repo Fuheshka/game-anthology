@@ -49,3 +49,16 @@
 - Expedition is the default mode. Q / gamepad X cycles to Abyss (hard) and Sprint. Expedition and Abyss each have their own time record in browser storage. The catalog keeps the five-room Sprint record. Navigation, training and event choices pause the clock.
 - The seed determines three chapters, each with three branching battles, an event and a guardian. The first chest and the first two guardians grant individual talent choices. Six other chests offer upgrades and relics, including kill healing and spell bursts. Single-use shrines offer healing, damage or protection depending on the chapter.
 - Defeating guardians permanently unlocks starting keepsakes in this browser. Use R / Y in the lobby to cycle them. T / X on a result screen repeats the same map and party. A new run clears temporary gear, talents, effects and resources.
+
+## Online co-op latency
+
+- Guests advertise support for a second WebRTC channel in their ping. Regular snapshots use unordered delivery with no retransmissions once that channel opens. Input, actions, effects and immediate snapshots keep reliable delivery. One frame counter across both channels prevents late snapshots from rewinding the guest.
+- Skip transient frames during MQTT reconnects and under send pressure. Shared channels allow 4 KiB of pending traffic so small effects sent earlier in the same tick do not starve snapshots. The dedicated channel skips a frame whenever another send is pending.
+- A changed guest input or action lets the next host update bypass the regular snapshot interval. Failed sends do not consume the interval or suppress another attempt to release a key.
+- During MQTT reconnects, keep only the latest guest input in a separate slot so a queued press cannot override a release.
+
+## Room negotiation and guest prediction
+
+- Room peers send the first SDP after up to 350 ms of ICE gathering and forward later candidates to the other peer. The guest requests relay after eight seconds without an open data channel. Manual codes still gather candidates before encoding.
+- The host echoes the latest input identifier and how long it has been held. The guest replays recent unconfirmed ticks from a private copy of host state and smooths position corrections for the four platformers. Cat Catapult simulates aim and launch. Neon Abyss shares pilot movement with the host. Host messages own scores, damage and game outcomes. Two Minds remains turn-based.
+- Prediction stops after 700 ms without a snapshot. Regular relay snapshots run at about 8 Hz because the public EMQX path stalled at the previous 22 Hz in a two-client internet test. Input changes still request an earlier update. WebRTC keeps the 33 ms cadence.

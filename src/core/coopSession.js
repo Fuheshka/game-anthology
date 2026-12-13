@@ -1,6 +1,7 @@
 const SNAPSHOT_INTERVAL_MS = 33; // ~30 Hz state sync over WebRTC
-const RELAY_SNAPSHOT_INTERVAL_MS = 45; // ~22 Hz state sync over WebSocket relay
+const RELAY_SNAPSHOT_INTERVAL_MS = 125; // Leave room for events on rate-limited public brokers
 const INPUT_KEEPALIVE_MS = 80;
+const PREDICTION_LIMIT_MS = 700;
 
 /**
  * Returns true if the keyboard event originates from a text input or textarea.
@@ -136,9 +137,21 @@ export function smoothEntity(curr, target, dt, snapDist = 140) {
 export function createCoopSession(api, handlers = {}) {
   const net = api?.net ?? null;
   let remoteInput = { move: 0, up: false, down: false };
-  let lastSnapshotAt = 0;
+  let lastSnapshotAt = -Infinity;
   let lastInputSig = '';
   let lastInputAt = 0;
+  let inputId = 0;
+  let round = 0;
+  let ack = 0;
+  let ackAt = 0;
+  let localInput = { move: 0 };
+  let pendingAction = null;
+  let history = [];
+  let predicted = null;
+  let previousPlayer = null;
+  let correctionX = 0;
+  let correctionY = 0;
+  let lastFrameAt = performance.now();
   let wasConnected = Boolean(net?.getSnapshot().connected);
 
   function getRole() {
@@ -160,16 +173,20 @@ export function createCoopSession(api, handlers = {}) {
     return getRole() === 'host';
   }
 
-  function sendSnapshot(data, { immediate = false } = {}) {
+  function sendSnapshot(data, { immediate = false, reset = false } = {}) {
     if (!net || !isHost() || !isConnected()) return false;
     const now = performance.now();
     const interval =
       net.getSnapshot().transport === 'relay' ? RELAY_SNAPSHOT_INTERVAL_MS : SNAPSHOT_INTERVAL_MS;
+    if (reset) round++;
     if (!immediate && now - lastSnapshotAt < interval) {
       return false;
     }
-    lastSnapshotAt = now;
-    return net.sendPacket({ t: 'snap', d: data }, { droppable: !immediate });
+    const sent = net.sendPacket({
+      t: 'snap', d: data, round, ack, heldMs: Math.round(now - ackAt)
+    }, { droppable: !immediate });
+    if (sent) lastSnapshotAt = now;
+    return sent;
   }
 
   function sendFx(name, data = {}) {
@@ -179,23 +196,89 @@ export function createCoopSession(api, handlers = {}) {
 
   function sendAction(name, data = {}) {
     if (!net || !isGuest() || !isConnected()) return false;
-    return net.sendPacket({ t: 'act', name, data });
+    const sent = net.sendPacket({ t: 'act', name, data, id: inputId + 1 });
+    if (sent) {
+      inputId++;
+      lastInputAt = performance.now();
+      if (name === 'jump' || name === 'fire') pendingAction = name;
+    }
+    return sent;
   }
 
   function syncGuestInput(inputObj) {
     if (!net || !isGuest() || !isConnected()) return false;
     const now = performance.now();
+    localInput = inputObj;
     const sig = `${inputObj.move}|${inputObj.up ? 1 : 0}|${inputObj.down ? 1 : 0}`;
     const hasActivity = inputObj.move !== 0 || inputObj.up || inputObj.down;
     if (sig === lastInputSig && (!hasActivity || now - lastInputAt < INPUT_KEEPALIVE_MS)) {
       return false;
     }
-    lastInputSig = sig;
-    lastInputAt = now;
-    return net.sendPacket({
-      t: 'in',
+    const sent = net.sendPacket({
+      t: 'in', id: inputId + 1,
       d: { move: inputObj.move, up: Boolean(inputObj.up), down: Boolean(inputObj.down) }
     });
+    if (sent) {
+      inputId++;
+      lastInputSig = sig;
+      lastInputAt = now;
+    }
+    return sent;
+  }
+
+  function resetPrediction() {
+    history = [];
+    pendingAction = null;
+    predicted = previousPlayer = null;
+    correctionX = correctionY = 0;
+  }
+
+  // Rebuild once per host update. Between packets only advance one local tick.
+  // Compare durations from the same input, never clocks on different devices.
+  function predictGuest(makeBase, dt, advance) {
+    const now = performance.now();
+    if (!isConnected() || now - lastFrameAt > PREDICTION_LIMIT_MS) {
+      resetPrediction();
+      return makeBase();
+    }
+    if (!predicted) {
+      predicted = makeBase();
+      for (const frame of history) {
+        predicted = advance(predicted, frame.input, frame.dt, frame.action);
+      }
+    }
+    history.push({
+      id: inputId, at: now, heldMs: now - lastInputAt,
+      input: localInput, dt, action: pendingAction
+    });
+    while (history.length > 120 || now - history[0].at > PREDICTION_LIMIT_MS) history.shift();
+    predicted = advance(predicted, localInput, dt, pendingAction);
+    pendingAction = null;
+    return predicted;
+  }
+
+  function predictPlatformer(state, snap, dt, step, jump) {
+    if (snap.gameState !== 'playing') return { ...snap.p2 };
+    const rebase = !predicted;
+    const next = predictGuest(
+      () => structuredClone({ ...state, ...snap }),
+      dt,
+      (world, input, delta, action) => {
+        if (action === 'jump') world = jump(world, 'p2').state;
+        return step(world, { p2Move: input.move, p2Anchor: input.down }, delta).state;
+      }
+    ).p2;
+    // Smooth only the correction. Normal movement and jumps start immediately.
+    if (rebase && previousPlayer) {
+      correctionX = previousPlayer.x - next.x;
+      correctionY = previousPlayer.y - next.y;
+      if (Math.hypot(correctionX, correctionY) > 100) correctionX = correctionY = 0;
+    }
+    const decay = Math.exp(-24 * dt);
+    correctionX *= decay;
+    correctionY *= decay;
+    previousPlayer = { ...next, x: next.x + correctionX, y: next.y + correctionY };
+    return previousPlayer;
   }
 
   const unsubs = [];
@@ -204,17 +287,39 @@ export function createCoopSession(api, handlers = {}) {
       net.onMessage((msg) => {
         const role = getRole();
         if (role === 'host') {
+          if ((msg.t === 'in' || msg.t === 'act') && Number.isSafeInteger(msg.id)) {
+            ack = msg.id;
+            ackAt = performance.now();
+          }
           if (msg.t === 'in' && msg.d) {
-            remoteInput = {
+            const next = {
               move: Math.max(-1, Math.min(1, Number(msg.d.move) || 0)),
               up: Boolean(msg.d.up),
               down: Boolean(msg.d.down)
             };
+            if (next.move !== remoteInput.move || next.up !== remoteInput.up || next.down !== remoteInput.down) {
+              lastSnapshotAt = -Infinity;
+            }
+            remoteInput = next;
           } else if (msg.t === 'act' && msg.name) {
+            lastSnapshotAt = -Infinity;
             handlers.onAction?.(msg.name, msg.data ?? {});
           }
         } else if (role === 'guest') {
           if (msg.t === 'snap' && msg.d) {
+            const now = performance.now();
+            if (now - lastFrameAt > PREDICTION_LIMIT_MS || (msg.round ?? 0) !== round) {
+              resetPrediction();
+            }
+            round = msg.round ?? 0;
+            lastFrameAt = now;
+            predicted = null;
+            if (Number.isSafeInteger(msg.ack)) {
+              history = history.filter((f) => f.id > msg.ack ||
+                (f.id === msg.ack && f.heldMs > msg.heldMs && !f.action));
+            } else {
+              history = [];
+            }
             handlers.onSnapshot?.(msg.d);
           } else if (msg.t === 'fx' && msg.name) {
             handlers.onFx?.(msg.name, msg.data ?? {});
@@ -228,6 +333,8 @@ export function createCoopSession(api, handlers = {}) {
         if (!snap.connected) {
           remoteInput = { move: 0, up: false, down: false };
           lastInputSig = '';
+          ack = inputId = round = 0;
+          resetPrediction();
         }
         if (snap.connected && !wasConnected && snap.role === 'host') {
           handlers.onPeerReady?.();
@@ -256,6 +363,9 @@ export function createCoopSession(api, handlers = {}) {
     sendFx,
     sendAction,
     syncGuestInput,
+    predictGuest,
+    predictPlatformer,
+    resetPrediction,
     destroy() {
       for (const unsub of unsubs) unsub();
     }

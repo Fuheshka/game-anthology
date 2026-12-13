@@ -862,6 +862,25 @@ function updateWave(st, dt, events, rng) {
   }
 }
 
+export function movePilot(p, inp, dt) {
+  let mx = clamp(Number(inp.moveX) || 0, -1, 1);
+  let my = clamp(Number(inp.moveY) || 0, -1, 1);
+  if (mx && my) {
+    const mag = Math.hypot(mx, my);
+    if (mag > 1) {
+      mx /= mag;
+      my /= mag;
+    }
+  }
+  const focus = Boolean(inp.focus);
+  const spd = focus ? 150 : 320;
+  p.x = clamp(p.x + mx * spd * dt, 18, W - 18);
+  p.y = clamp(p.y + my * spd * dt, 26, H - 18);
+  p.tilt = lerp(p.tilt, mx * 0.3, Math.min(1, dt * 10));
+  p.focus = focus;
+  return p;
+}
+
 function updatePlayers(st, inputs, dt, events, rng) {
   const playerInputs = [inputs?.p1 || {}, inputs?.p2 || {}];
 
@@ -889,22 +908,7 @@ function updatePlayers(st, inputs, dt, events, rng) {
       continue;
     }
 
-    let mx = clamp(Number(inp.moveX) || 0, -1, 1);
-    let my = clamp(Number(inp.moveY) || 0, -1, 1);
-    if (mx && my) {
-      const mag = Math.hypot(mx, my);
-      if (mag > 1) {
-        mx /= mag;
-        my /= mag;
-      }
-    }
-    const focus = Boolean(inp.focus);
-    const spd = focus ? 150 : 320;
-
-    p.x = clamp(p.x + mx * spd * dt, 18, W - 18);
-    p.y = clamp(p.y + my * spd * dt, 26, H - 18);
-    p.tilt = lerp(p.tilt, mx * 0.3, Math.min(1, dt * 10));
-    p.focus = focus;
+    movePilot(p, inp, dt);
     p.inv = Math.max(0, p.inv - dt);
     p.shieldT = Math.max(0, p.shieldT - dt);
 

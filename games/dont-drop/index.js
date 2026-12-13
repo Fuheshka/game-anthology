@@ -172,6 +172,7 @@ export function mount(container, api) {
         snap.gameState !== state.gameState ||
         Math.hypot(snap.p1.x - state.p1.x, snap.p1.y - state.p1.y) > 140;
       if (resetOrFar) {
+        session.resetPrediction();
         if (snap.gameState === 'playing' && state.gameState !== 'playing') {
           particles = [];
         }
@@ -184,7 +185,7 @@ export function mount(container, api) {
         state.reasonKey = snap.reasonKey;
       }
       guestTarget = snap;
-      const dist = getDistanceProgress(state);
+      const dist = getDistanceProgress(snap);
       if (dist > 0) api.submitScore(dist);
       syncHud();
     },
@@ -259,7 +260,7 @@ export function mount(container, api) {
     lastTime = 0;
     syncHud();
     session.sendFx('restart');
-    session.sendSnapshot(buildSnapshot(), { immediate: true });
+    session.sendSnapshot(buildSnapshot(), { immediate: true, reset: true });
   }
 
   function updateParticles(dt) {
@@ -480,7 +481,7 @@ export function mount(container, api) {
       if (ctrl.localGuestInput) session.syncGuestInput(ctrl.localGuestInput);
       if (guestTarget) {
         smoothEntity(state.p1, guestTarget.p1, dt);
-        smoothEntity(state.p2, guestTarget.p2, dt);
+        state.p2 = session.predictPlatformer(state, guestTarget, dt, stepDontDrop, tryJump);
         state.cameraX += (guestTarget.cameraX - state.cameraX) * Math.min(1, dt * 18);
         state.shakeTime = Math.max(0, state.shakeTime - dt);
         syncHud();

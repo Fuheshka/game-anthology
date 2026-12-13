@@ -293,7 +293,7 @@ function createRoomBus(roomCode, peerId, role, { onSignal, onPacket, onMqttReady
     }
   }
 
-  function publishPacket(packet) {
+  function publishPacket(packet, droppable) {
     if (closed) return false;
     const targetRole = role === 'host' ? 'guest' : 'host';
     const env = { from: peerId, d: packet };
@@ -306,7 +306,7 @@ function createRoomBus(roomCode, peerId, role, { onSignal, onPacket, onMqttReady
         // Ignore
       }
     }
-    if (mqtt && mqtt.publish(txPktTopic, JSON.stringify(env))) {
+    if (mqtt && mqtt.publish(txPktTopic, JSON.stringify(env), { droppable, input: packet.t === 'in' })) {
       sent = true;
     }
     return sent;
@@ -358,10 +358,18 @@ export function createNetManager(deps = {}) {
 
   let pc = null;
   let dc = null;
+  let frames = null;
+  let sentFrame = 0;
+  let receivedFrame = 0;
   let bus = null;
   let cachedOffer = null;
+  let generation = 0;
   let seqCounter = 0;
   let helloTimer = null;
+  let rtcTimer = null;
+  let rtcPeer = null;
+  const localIce = [];
+  const remoteIce = [];
   let pingTimer = null;
   let lastPongAt = 0;
 
@@ -397,6 +405,8 @@ export function createNetManager(deps = {}) {
   }
 
   function clearTimers() {
+    clearTimeout(rtcTimer);
+    rtcTimer = null;
     if (helloTimer !== null) {
       clearInterval(helloTimer);
       helloTimer = null;
@@ -408,6 +418,13 @@ export function createNetManager(deps = {}) {
   }
 
   function closeRtcOnly() {
+    rtcPeer = null;
+    localIce.length = remoteIce.length = 0;
+    if (frames) {
+      frames.onmessage = null;
+      frames.close();
+      frames = null;
+    }
     if (dc) {
       try {
         dc.onopen = null;
@@ -424,6 +441,7 @@ export function createNetManager(deps = {}) {
       try {
         pc.onconnectionstatechange = null;
         pc.ondatachannel = null;
+        pc.onicecandidate = null;
         pc.close();
       } catch {
         // Ignore
@@ -433,6 +451,8 @@ export function createNetManager(deps = {}) {
   }
 
   function teardownConnection() {
+    generation++;
+    sentFrame = receivedFrame = 0;
     clearTimers();
     closeRtcOnly();
     if (bus) {
@@ -448,6 +468,14 @@ export function createNetManager(deps = {}) {
   function handleIncomingPacket(msg) {
     if (!msg || typeof msg !== 'object') return;
     if (msg.t === 'ping') {
+      // Older guests treat every incoming channel as the main game channel.
+      if (msg.frames && role === 'host' && transport === 'webrtc' && !frames) {
+        try {
+          bindDataChannel(pc.createDataChannel('frames', { ordered: false, maxRetransmits: 0 }));
+        } catch {
+          // Keep using the reliable channel if a second stream is unavailable.
+        }
+      }
       sendPacket({ t: 'pong', ts: msg.ts });
       return;
     }
@@ -465,6 +493,12 @@ export function createNetManager(deps = {}) {
       }
       return;
     }
+    // Reliable resets and transient updates share a single snapshot timeline.
+    if (msg.t === 'snap' && Number.isSafeInteger(msg.frame)) {
+      if (msg.frame <= receivedFrame) return;
+      receivedFrame = msg.frame;
+      delete msg.frame;
+    }
     for (const fn of messageListeners) {
       fn(msg);
     }
@@ -475,10 +509,46 @@ export function createNetManager(deps = {}) {
     lastPongAt = Date.now();
     pingTimer = setInterval(() => {
       if (isConnected()) {
-        sendPacket({ t: 'ping', ts: Date.now() });
+        sendPacket({ t: 'ping', ts: Date.now(), frames: role === 'guest' });
       }
     }, 2000);
-    sendPacket({ t: 'ping', ts: Date.now() });
+    sendPacket({ t: 'ping', ts: Date.now(), frames: role === 'guest' });
+  }
+
+  // The room SDP already contains the first batch of addresses. STUN may
+  // finish much later, even after the other peer has applied that SDP.
+  function roomDescription(conn) {
+    conn.onicecandidate = ({ candidate }) => {
+      if (conn !== pc || !candidate || status === 'connected') return;
+      localIce.push(candidate.toJSON?.() ?? candidate);
+      flushIce();
+    };
+    const { type, sdp } = conn.localDescription;
+    return { type, sdp };
+  }
+
+  function flushIce() {
+    if (!rtcPeer || !bus || !pc) return;
+    for (const candidate of localIce.splice(0)) {
+      bus.publishSignal({ kind: 'ice', target: rtcPeer, candidate, seq: ++seqCounter });
+    }
+    if (!pc.remoteDescription) return;
+    for (const msg of remoteIce.splice(0)) {
+      if (msg.from === rtcPeer) pc.addIceCandidate(msg.candidate).catch(() => {});
+    }
+  }
+
+  function receiveIce(msg) {
+    if (!pc || !msg.candidate || remoteIce.length >= 64) return;
+    if (rtcPeer && rtcPeer !== msg.from) return;
+    remoteIce.push(msg);
+    flushIce();
+  }
+
+  function requestRelay(target) {
+    if (!bus || status !== 'joining') return;
+    bus.publishSignal({ kind: 'answer', mode: 'relay', target, seq: ++seqCounter });
+    activateRelayConnection();
   }
 
   function activateRelayConnection() {
@@ -493,7 +563,22 @@ export function createNetManager(deps = {}) {
     emitStatus();
   }
 
+  function readChannelMessage(e) {
+    let msg;
+    try {
+      msg = JSON.parse(e.data);
+    } catch {
+      return;
+    }
+    handleIncomingPacket(msg);
+  }
+
   function bindDataChannel(channel) {
+    if (channel.label === 'frames') {
+      frames = channel;
+      frames.onmessage = readChannelMessage;
+      return;
+    }
     dc = channel;
     dc.onopen = () => {
       transport = 'webrtc';
@@ -521,15 +606,7 @@ export function createNetManager(deps = {}) {
         emitStatus();
       }
     };
-    dc.onmessage = (e) => {
-      let msg;
-      try {
-        msg = JSON.parse(e.data);
-      } catch {
-        return;
-      }
-      handleIncomingPacket(msg);
-    };
+    dc.onmessage = readChannelMessage;
   }
 
   function createPeerConnection() {
@@ -552,17 +629,19 @@ export function createNetManager(deps = {}) {
 
   function sendPacket(packet, { droppable = false } = {}) {
     if (!isConnected()) return false;
+    if (packet.t === 'snap') packet = { ...packet, frame: ++sentFrame };
     if (transport === 'webrtc') {
-      if (droppable && dc.bufferedAmount > 16384) return false;
+      const channel = droppable && frames?.readyState === 'open' ? frames : dc;
+      if (droppable && channel.bufferedAmount > (channel === dc ? 4096 : 0)) return false;
       try {
-        dc.send(JSON.stringify(packet));
+        channel.send(JSON.stringify(packet));
         return true;
       } catch {
         return false;
       }
     }
     if (transport === 'relay' && bus) {
-      return bus.publishPacket(packet);
+      return bus.publishPacket(packet, droppable);
     }
     return false;
   }
@@ -598,23 +677,25 @@ export function createNetManager(deps = {}) {
     emitStatus();
 
     const tryInitRtcOffer = async () => {
+      let conn;
       if (!RTCPeerImpl) return null;
       try {
-        pc = createPeerConnection();
-        const channel = pc.createDataChannel('game', { ordered: true });
-        bindDataChannel(channel);
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        await waitForIceGathering(pc, deps.iceTimeoutMs ?? ICE_GATHER_TIMEOUT_MS);
-        if (!pc) return null;
-        return { kind: 'offer', mode: 'rtc', sdp: pc.localDescription };
+        conn = pc = createPeerConnection();
+        bindDataChannel(conn.createDataChannel('game', { ordered: true }));
+        await conn.setLocalDescription(await conn.createOffer());
+        await waitForIceGathering(conn, deps.iceTimeoutMs ?? 350);
+        if (conn !== pc) return null;
+        return { kind: 'offer', mode: 'rtc', sdp: roomDescription(conn) };
       } catch {
-        closeRtcOnly();
+        if (conn === pc) closeRtcOnly();
         return null;
       }
     };
 
-    cachedOffer = (await tryInitRtcOffer()) ?? { kind: 'offer', mode: 'relay' };
+    const attempt = generation;
+    const offer = await tryInitRtcOffer();
+    if (attempt !== generation) return getSnapshot();
+    cachedOffer = offer ?? { kind: 'offer', mode: 'relay' };
 
     bus = createRoomBus(
       roomCode,
@@ -629,6 +710,7 @@ export function createNetManager(deps = {}) {
         },
         async onSignal(msg) {
           if (status === 'connected') return;
+          if (msg.kind === 'ice') return receiveIce(msg);
           if (msg.kind === 'hello' && cachedOffer) {
             const replyOffer = msg.rtc === false ? { kind: 'offer', mode: 'relay' } : cachedOffer;
             seqCounter += 1;
@@ -636,13 +718,17 @@ export function createNetManager(deps = {}) {
           } else if (msg.kind === 'answer') {
             if (msg.mode === 'relay') {
               seqCounter += 1;
-              await bus?.publishSignal({ kind: 'ready', mode: 'relay', target: msg.from, seq: seqCounter });
+              bus?.publishSignal({ kind: 'ready', mode: 'relay', target: msg.from, seq: seqCounter });
               activateRelayConnection();
               return;
             }
             if (msg.sdp && pc && pc.signalingState === 'have-local-offer') {
               try {
-                await pc.setRemoteDescription(msg.sdp);
+                const conn = pc;
+                await conn.setRemoteDescription(msg.sdp);
+                if (pc !== conn) return;
+                rtcPeer = msg.from;
+                flushIce();
               } catch {
                 // Ignore invalid/duplicate answer
               }
@@ -657,7 +743,7 @@ export function createNetManager(deps = {}) {
     );
 
     seqCounter += 1;
-    await bus.publishSignal({ ...cachedOffer, seq: seqCounter });
+    bus.publishSignal({ ...cachedOffer, seq: seqCounter });
 
     if (status !== 'connected') {
       status = 'waiting';
@@ -701,6 +787,7 @@ export function createNetManager(deps = {}) {
         },
         async onSignal(msg) {
           if (status === 'connected') return;
+          if (msg.kind === 'ice') return receiveIce(msg);
           if (msg.kind === 'ready' && msg.mode === 'relay') {
             activateRelayConnection();
             return;
@@ -710,46 +797,30 @@ export function createNetManager(deps = {}) {
             handledOffer = true;
 
             if (msg.mode === 'relay' || !RTCPeerImpl || !msg.sdp) {
-              seqCounter += 1;
-              await bus?.publishSignal({
-                kind: 'answer',
-                mode: 'relay',
-                target: msg.from,
-                seq: seqCounter
-              });
-              activateRelayConnection();
+              requestRelay(msg.from);
               return;
             }
 
+            let conn;
             try {
-              pc = createPeerConnection();
-              pc.ondatachannel = (e) => {
-                bindDataChannel(e.channel);
-              };
-              await pc.setRemoteDescription(msg.sdp);
-              const answer = await pc.createAnswer();
-              await pc.setLocalDescription(answer);
-              await waitForIceGathering(pc, deps.iceTimeoutMs ?? ICE_GATHER_TIMEOUT_MS);
-              if (!pc || !bus) return;
-              seqCounter += 1;
-              await bus.publishSignal({
-                kind: 'answer',
-                mode: 'rtc',
-                sdp: pc.localDescription,
-                target: msg.from,
-                seq: seqCounter
+              conn = pc = createPeerConnection();
+              rtcPeer = msg.from;
+              conn.ondatachannel = (e) => bindDataChannel(e.channel);
+              await conn.setRemoteDescription(msg.sdp);
+              if (conn !== pc) return;
+              flushIce();
+              await conn.setLocalDescription(await conn.createAnswer());
+              await waitForIceGathering(conn, deps.iceTimeoutMs ?? 350);
+              if (conn !== pc || !bus) return;
+              const answer = roomDescription(conn);
+              rtcTimer = setTimeout(() => {
+                if (pc === conn) requestRelay(msg.from);
+              }, deps.rtcTimeoutMs ?? 8000);
+              bus.publishSignal({
+                kind: 'answer', mode: 'rtc', sdp: answer, target: msg.from, seq: ++seqCounter
               });
             } catch {
-              // Fall back to relay if WebRTC setup fails on guest
-              closeRtcOnly();
-              seqCounter += 1;
-              await bus?.publishSignal({
-                kind: 'answer',
-                mode: 'relay',
-                target: msg.from,
-                seq: seqCounter
-              });
-              activateRelayConnection();
+              if (!conn || conn === pc) requestRelay(msg.from);
             }
           }
         },

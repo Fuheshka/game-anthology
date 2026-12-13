@@ -305,6 +305,7 @@ export function mount(container, api) {
         snap.gameState !== state.gameState ||
         Math.hypot(snap.p1.x - state.p1.x, snap.p1.y - state.p1.y) > 160;
       if (farJump) {
+        session.resetPrediction();
         state.p1 = { ...snap.p1 };
         state.p2 = { ...snap.p2 };
         state.cameraX = snap.cameraX;
@@ -412,7 +413,7 @@ export function mount(container, api) {
     renderExpeditionButtons();
     syncHud();
     session.sendFx('selectExp');
-    session.sendSnapshot(buildSnapshot(), { immediate: true });
+    session.sendSnapshot(buildSnapshot(), { immediate: true, reset: true });
   }
 
   function handleRestore() {
@@ -427,7 +428,7 @@ export function mount(container, api) {
     playTone(170, 'sawtooth', 0.17, 0.08, 80);
     syncHud();
     session.sendFx('restore');
-    session.sendSnapshot(buildSnapshot(), { immediate: true });
+    session.sendSnapshot(buildSnapshot(), { immediate: true, reset: true });
   }
 
   function handleJump(playerKey) {
@@ -788,7 +789,7 @@ export function mount(container, api) {
       if (ctrl.localGuestInput) session.syncGuestInput(ctrl.localGuestInput);
       if (guestTarget) {
         smoothEntity(state.p1, guestTarget.p1, dt);
-        smoothEntity(state.p2, guestTarget.p2, dt);
+        state.p2 = session.predictPlatformer(state, guestTarget, dt, stepGraviTether, tryJump);
         state.cameraX += (guestTarget.cameraX - state.cameraX) * Math.min(1, dt * 18);
         state.bannerTimer = Math.max(0, state.bannerTimer - dt);
         syncHud();
@@ -877,6 +878,7 @@ export function mount(container, api) {
 
     syncHud();
     session.sendSnapshot(buildSnapshot(), {
+      reset: events.restored,
       immediate: events.won || events.restored || Boolean(events.checkpointReached)
     });
     draw();
