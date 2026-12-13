@@ -34,7 +34,7 @@ const els = {
   backBtn: document.querySelector('[data-role="back-btn"]'),
   soundBtn: document.querySelector('[data-role="sound-btn"]'),
   langBtn: document.querySelector('[data-role="lang-btn"]'),
-  gamesCount: document.querySelector('[data-role="games-count"]'),
+  randomGame: document.querySelector('[data-role="random-game"]'),
   searchInput: document.querySelector('[data-role="search-input"]'),
   genreTabs: document.querySelector('[data-role="genre-tabs"]'),
   catalogGrid: document.querySelector('[data-role="catalog-grid"]'),
@@ -100,12 +100,12 @@ function formatBest(game) {
   if (game.scoreMode === 'versus') {
     const rec = store.getMatchRecord(game.id);
     if (rec.p1 === 0 && rec.p2 === 0 && rec.draws === 0) {
-      return game.format?.[state.lang] ?? '2P';
+      return '';
     }
     return `P1 ${rec.p1} : ${rec.p2} P2`;
   }
   const best = store.getBest(game.id);
-  if (best <= 0) return t('noRecord');
+  if (best <= 0) return '';
   const unit = game.scoreUnit?.[state.lang] ?? '';
   return unit ? `${best} ${unit}` : String(best);
 }
@@ -117,6 +117,7 @@ function applyStaticTranslations() {
     node.textContent = t(node.dataset.i18n);
   });
   els.searchInput.placeholder = t('searchPlaceholder');
+  els.searchInput.setAttribute('aria-label', t('searchPlaceholder'));
   els.resetFiltersBtn.textContent = t('resetFilters');
   els.soundBtn.textContent = audio.isMuted() ? t('soundOff') : t('soundOn');
   els.soundBtn.setAttribute('aria-pressed', String(audio.isMuted()));
@@ -125,14 +126,20 @@ function applyStaticTranslations() {
 }
 
 function renderGenreTabs() {
-  const options = ['all', ...GENRES];
+  const options = ['all', ...GENRES.filter(genre => GAMES.some(game => game.genre === genre))];
   els.genreTabs.innerHTML = '';
   for (const genre of options) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `btn btn-pill ${state.genre === genre ? 'is-active' : ''}`;
     btn.dataset.genre = genre;
+    btn.setAttribute('aria-pressed', String(state.genre === genre));
     btn.textContent = t(GENRE_I18N_KEY[genre]);
+    if (genre === 'all') {
+      const count = document.createElement('span');
+      count.textContent = String(GAMES.length);
+      btn.append(count);
+    }
     els.genreTabs.appendChild(btn);
   }
 }
@@ -144,7 +151,7 @@ function renderCatalog() {
     lang: state.lang
   });
 
-  els.gamesCount.textContent = String(GAMES.length);
+  els.randomGame.disabled = !items.length;
   els.catalogGrid.innerHTML = '';
   els.emptyState.classList.toggle('is-hidden', items.length > 0);
 
@@ -164,11 +171,12 @@ function renderCatalog() {
           <span class="cart-genre">${genreText}</span>
           <span class="cart-format">${formatText}</span>
         </div>
-        <span class="cart-best">${bestLabel}</span>
+        ${bestLabel ? `<span class="cart-best">${bestLabel}</span>` : ''}
       </div>
-      <h3 class="cart-title">${game.title[state.lang]}</h3>
+      <h2 class="cart-title" id="title-${game.id}">${game.title[state.lang]}</h2>
       <p class="cart-desc">${game.description[state.lang]}</p>
-      <a class="btn btn-primary" href="${buildGameHash(game.id)}">${game.play?.[state.lang] ?? t('play')}</a>
+      <a class="cart-play" id="play-${game.id}" href="${buildGameHash(game.id)}"
+         aria-labelledby="play-${game.id} title-${game.id}">${game.play?.[state.lang] ?? t('play')}</a>
     `;
     els.catalogGrid.appendChild(card);
   }
@@ -480,12 +488,20 @@ els.searchInput.addEventListener('input', (e) => {
   renderCatalog();
 });
 
+els.randomGame.addEventListener('click', () => {
+  const links = els.catalogGrid.querySelectorAll('.cart-play');
+  links[Math.floor(Math.random() * links.length)]?.click();
+});
+
 els.genreTabs.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-genre]');
   if (!btn) return;
   state.genre = btn.dataset.genre;
   audio.playClick();
-  renderGenreTabs();
+  for (const option of els.genreTabs.children) {
+    option.classList.toggle('is-active', option === btn);
+    option.setAttribute('aria-pressed', String(option === btn));
+  }
   renderCatalog();
 });
 
@@ -493,6 +509,7 @@ els.resetFiltersBtn.addEventListener('click', () => {
   state.genre = 'all';
   state.query = '';
   els.searchInput.value = '';
+  els.searchInput.focus();
   renderGenreTabs();
   renderCatalog();
 });

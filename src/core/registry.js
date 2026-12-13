@@ -10,7 +10,7 @@ export const GAMES = [
     localOnly: true,
     accent: '#ffbf36',
     scoreMode: 'versus',
-    format: { ru: '1–3 игрока · 1 экран', en: '1–3 local players' },
+    format: { ru: '1–3 игрока · 1 экран', en: '1–3 players · local' },
     title: { ru: 'Тряпичные рыцари', en: 'Ragdoll Knights' },
     description: {
       ru: 'Хватай соперника и бросай за край. Берегись бананов и успей подобрать сковородку первым!',
@@ -31,7 +31,7 @@ export const GAMES = [
     accent: '#ffc158',
     scoreMode: 'min',
     scoreUnit: { ru: 'с', en: 's' },
-    format: { ru: '1–3 игрока · геймпады', en: '1–3 local · gamepads' },
+    format: { ru: '1–3 игрока · геймпады', en: '1–3 players · gamepads' },
     title: { ru: 'Подземелье на скорость', en: 'Dungeon Rush' },
     play: { ru: 'Собрать отряд', en: 'Pick heroes' },
     description: {
@@ -53,7 +53,7 @@ export const GAMES = [
     accent: '#52e5e9',
     scoreMode: 'max',
     scoreUnit: { ru: 'очк.', en: 'pts' },
-    format: { ru: '1–3 игрока · 1 экран', en: '1–3P local' },
+    format: { ru: '1–3 игрока · 1 экран', en: '1–3 players · local' },
     title: { ru: 'Пьяный экипаж', en: 'Drunk Crew' },
     play: { ru: 'Собрать экипаж', en: 'Pick crew' },
     description: {
@@ -75,8 +75,8 @@ export const GAMES = [
     scoreMode: 'max',
     scoreUnit: { ru: 'м', en: 'm' },
     format: {
-      ru: '2P 1 экран / онлайн',
-      en: '2P local / online'
+      ru: '2 игрока · локально / онлайн',
+      en: '2 players · local / online'
     },
     title: {
       ru: 'Неси, не урони!',
@@ -101,8 +101,8 @@ export const GAMES = [
     scoreMode: 'max',
     scoreUnit: { ru: 'цел.', en: 'hits' },
     format: {
-      ru: '2P 1 экран / онлайн',
-      en: '2P local / online'
+      ru: '2 игрока · локально / онлайн',
+      en: '2 players · local / online'
     },
     title: {
       ru: 'Котопульта на шаре',
@@ -127,8 +127,8 @@ export const GAMES = [
     scoreMode: 'max',
     scoreUnit: { ru: 'м', en: 'm' },
     format: {
-      ru: '4 уровня · 2P трос',
-      en: '4 levels · 2P rope'
+      ru: '2 игрока · 4 уровня',
+      en: '2 players · 4 levels'
     },
     title: {
       ru: 'Связка на границе',
@@ -153,8 +153,8 @@ export const GAMES = [
     scoreMode: 'max',
     scoreUnit: { ru: 'яд.', en: 'cores' },
     format: {
-      ru: '3 экспедиции · 2P импульс',
-      en: '3 routes · 2P tether'
+      ru: '2 игрока · 3 экспедиции',
+      en: '2 players · 3 routes'
     },
     title: {
       ru: 'Грави-связка',
@@ -179,8 +179,8 @@ export const GAMES = [
     scoreMode: 'max',
     scoreUnit: { ru: 'м', en: 'm' },
     format: {
-      ru: '12 этапов · 2P баланс',
-      en: '12 stages · 2P balance'
+      ru: '2 игрока · 12 этапов',
+      en: '2 players · 12 stages'
     },
     title: {
       ru: 'Неси, не урони! Великая Экспедиция',
@@ -205,8 +205,8 @@ export const GAMES = [
     scoreMode: 'max',
     scoreUnit: { ru: 'ур.', en: 'lvl' },
     format: {
-      ru: '5 уровней · 2P пазл',
-      en: '5 levels · 2P puzzle'
+      ru: '2 игрока · 5 уровней',
+      en: '2 players · 5 levels'
     },
     title: {
       ru: 'Два разума',
@@ -231,8 +231,8 @@ export const GAMES = [
     scoreMode: 'max',
     scoreUnit: { ru: 'очк.', en: 'pts' },
     format: {
-      ru: '2P 1 экран / онлайн',
-      en: '2P local / online'
+      ru: '2 игрока · локально / онлайн',
+      en: '2 players · local / online'
     },
     title: {
       ru: 'Неоновая Бездна',
@@ -257,8 +257,8 @@ export const GAMES = [
     scoreMode: 'max',
     scoreUnit: { ru: 'очк.', en: 'pts' },
     format: {
-      ru: '2P 1 экран',
-      en: '2P local'
+      ru: '2 игрока · 1 экран',
+      en: '2 players · local'
     },
     title: {
       ru: 'Ритм-дуэль',
@@ -283,8 +283,8 @@ export const GAMES = [
     scoreMode: 'max',
     scoreUnit: { ru: 'очк.', en: 'pts' },
     format: {
-      ru: '5 смен · 1–3P стелс-кооп',
-      en: '5 shifts · 1–3P stealth co-op'
+      ru: '1–3 игрока · 5 смен',
+      en: '1–3 players · 5 shifts'
     },
     title: {
       ru: 'Не разбуди пациента',
@@ -309,8 +309,8 @@ export const GAMES = [
     scoreMode: 'max',
     scoreUnit: { ru: 'гол.', en: 'goals' },
     format: {
-      ru: '1–4P · боты · геймпады',
-      en: '1–4P · AI bots · gamepads'
+      ru: '1–4 игрока · боты · геймпады',
+      en: '1–4 players · bots · gamepads'
     },
     title: {
       ru: 'Ракетбол',

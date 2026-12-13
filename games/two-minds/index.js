@@ -1,3 +1,4 @@
+import { box, landscape, robot } from '../../src/ui/arcadeArt.js';
 import { COLS, LEVELS, ROWS, TILE } from './levels.js';
 import {
   createTwoMindsState,
@@ -148,6 +149,7 @@ export function mount(container, api) {
   `;
 
   const canvas = container.querySelector('.tm-canvas');
+  const paintScene = landscape(import.meta.url);
   const ctx = canvas.getContext('2d');
   const levelBar = container.querySelector('.rc-level-bar');
   const levelHud = container.querySelector('[data-role="tm-level"]');
@@ -572,44 +574,11 @@ export function mount(container, api) {
   function drawCharacter(vis, color, dirX, dirY, isDead, scale = 1, offsetX = 0) {
     const cx = (vis.x + 0.5) * TILE + offsetX;
     const cy = (vis.y + 0.5) * TILE;
-    const radius = 16 * scale;
-    const fill = color === 'red' ? '#ff5a5a' : '#5aa7ff';
-    const rim = color === 'red' ? '#fda4af' : '#bae6fd';
-
     ctx.save();
-    if (isDead) {
-      ctx.globalAlpha = 0.55;
-    }
-
-    // Soft glow
-    ctx.fillStyle = color === 'red' ? 'rgba(255,90,90,0.22)' : 'rgba(90,167,255,0.22)';
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius + 4, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Body
-    ctx.fillStyle = fill;
-    ctx.strokeStyle = rim;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Expressive eyes looking toward movement direction
-    const lookX = dirX * 2.2 * scale;
-    const lookY = dirY * 2.2 * scale;
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(cx - 5 * scale + lookX, cy - 2.5 * scale + lookY, 3.2 * scale, 0, Math.PI * 2);
-    ctx.arc(cx + 5 * scale + lookX, cy - 2.5 * scale + lookY, 3.2 * scale, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.arc(cx - 5 * scale + lookX * 1.4, cy - 2.5 * scale + lookY * 1.4, 1.5 * scale, 0, Math.PI * 2);
-    ctx.arc(cx + 5 * scale + lookX * 1.4, cy - 2.5 * scale + lookY * 1.4, 1.5 * scale, 0, Math.PI * 2);
-    ctx.fill();
+    if (isDead) ctx.globalAlpha = 0.55;
+    const target = state[color];
+    const travel = Math.min(1, Math.hypot(target.x-vis.x, target.y-vis.y));
+    robot(ctx, cx, cy, scale, color === 'red', dirX, dirY, travel);
     ctx.restore();
   }
 
@@ -620,14 +589,12 @@ export function mount(container, api) {
       ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
     }
 
-    // Floor background
-    ctx.fillStyle = '#121620';
-    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    paintScene(ctx, 0, '#08142a', 0.52);
 
     // Subtle tile checkerboard
     for (let y = 0; y < ROWS; y++) {
       for (let x = 0; x < COLS; x++) {
-        ctx.fillStyle = (x + y) % 2 === 0 ? '#161b28' : '#131723';
+        ctx.fillStyle = (x + y) % 2 === 0 ? '#1d435636' : '#080e204f';
         ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
       }
     }
@@ -640,12 +607,15 @@ export function mount(container, api) {
         const py = y * TILE;
 
         if (c.type === '#') {
-          ctx.fillStyle = '#283044';
-          ctx.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
-          ctx.fillStyle = '#333d56';
-          ctx.fillRect(px + 2, py + 2, TILE - 4, 6);
-          ctx.strokeStyle = '#1a202e';
-          ctx.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
+          box(ctx, px+1, py+1, TILE-2, TILE-2, 5, '#2c4861');
+          box(ctx, px+3, py+3, TILE-6, TILE-12, 4, '#476986', '#5a8296');
+          ctx.fillStyle = '#84ae9a';
+          ctx.fillRect(px+6, py+3, TILE-12, 3);
+          if ((x*7+y*3)%5 === 0) {
+            ctx.fillStyle = '#49aa72';
+            ctx.fillRect(px+4,py+3,16,6);
+            ctx.fillRect(px+9,py+8,5,8);
+          }
         } else if (c.type === '^') {
           // Hazard spikes
           ctx.fillStyle = 'rgba(244, 63, 94, 0.14)';
@@ -764,21 +734,18 @@ export function mount(container, api) {
       const py = vb.y * TILE;
       const onBtn = state.grid[b.y]?.[b.x]?.type === 'btn';
 
-      ctx.fillStyle = onBtn ? '#d99b38' : '#b88246';
-      ctx.fillRect(px + 5, py + 5, TILE - 10, TILE - 10);
-      ctx.strokeStyle = onBtn ? '#fde047' : '#6b4720';
-      ctx.lineWidth = onBtn ? 2.5 : 2;
-      ctx.strokeRect(px + 5.5, py + 5.5, TILE - 11, TILE - 11);
-
-      // Diagonal crate brace
-      ctx.strokeStyle = onBtn ? 'rgba(254, 240, 138, 0.65)' : 'rgba(90, 56, 20, 0.65)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(px + 9, py + 9);
-      ctx.lineTo(px + TILE - 9, py + TILE - 9);
-      ctx.moveTo(px + TILE - 9, py + 9);
-      ctx.lineTo(px + 9, py + TILE - 9);
-      ctx.stroke();
+      box(ctx, px+4, py+4, TILE-8, TILE-8, 4, '#8a4424', onBtn ? '#ffdf43' : '#331d26', 3);
+      box(ctx, px+7, py+7, TILE-14, TILE-14, 2, '#b76127', '#ffb544', 3);
+      for (const sign of [-1, 1]) {
+        ctx.save();
+        ctx.translate(px+TILE/2, py+TILE/2);
+        ctx.rotate(sign*Math.PI/4);
+        box(ctx,-TILE*.44,-3,TILE*.88,6,2,'#ffa932','#693424',1.5);
+        ctx.restore();
+      }
+      for (const i of [5,TILE-13]) {
+        for (const j of [5,TILE-13]) box(ctx,px+i,py+j,8,8,2,'#cfd8e5','#46323c',1);
+      }
     }
 
     // Players (side-by-side offset if sharing door D)

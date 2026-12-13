@@ -1,3 +1,4 @@
+import { adventurer, pennant, aquarium, landscape, ledge, plank, tagText } from '../../src/ui/arcadeArt.js';
 import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
@@ -98,6 +99,7 @@ export function mount(container, api) {
   `;
 
   const canvas = container.querySelector('.dd-canvas');
+  const paintScene = landscape(import.meta.url);
   const ctx = canvas.getContext('2d');
   const hpText = container.querySelector('[data-role="dd-hp"]');
   const distText = container.querySelector('[data-role="dd-dist"]');
@@ -279,27 +281,8 @@ export function mount(container, api) {
     ctx.translate(player.x, player.y);
 
     // Body
-    ctx.fillStyle = player.color;
-    ctx.beginPath();
-    ctx.arc(0, 0, player.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = player.accent;
-    ctx.stroke();
-
-    // Subtle top highlight
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-    ctx.beginPath();
-    ctx.arc(-5, -7, player.r * 0.35, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Player number badge
-    ctx.fillStyle = '#0f172a';
-    ctx.font = '800 15px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, 0, 1);
-
+    adventurer(ctx, player, label === '2', 'porter');
+    tagText(ctx, label, 0, -player.r - 11);
     ctx.restore();
   }
 
@@ -313,50 +296,19 @@ export function mount(container, api) {
       ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
     }
 
-    // Parallax silhouette background
-    ctx.fillStyle = '#161c2e';
-    for (let i = 0; i < 14; i++) {
-      const bx = (((i * 220 - state.cameraX * 0.25) % 3080) + 3080) % 3080 - 200;
-      const bh = 90 + (i % 4) * 55;
-      ctx.fillRect(bx, CANVAS_HEIGHT - bh - 40, 120, bh + 40);
-    }
+    paintScene(ctx, state.cameraX);
 
     ctx.translate(-state.cameraX, 0);
 
-    // Finish flag
-    ctx.fillStyle = '#fbbf24';
-    ctx.fillRect(FINISH_X, 270, 6, 140);
-    ctx.fillStyle = '#10b981';
-    ctx.beginPath();
-    ctx.moveTo(FINISH_X + 6, 274);
-    ctx.lineTo(FINISH_X + 66, 294);
-    ctx.lineTo(FINISH_X + 6, 314);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#eef2ff';
-    ctx.font = 'bold 14px system-ui, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(t.finishText, FINISH_X + 8, 260);
+    pennant(ctx, FINISH_X, 410, true, t.finishText, 140);
 
     // Platforms
     for (const plat of PLATFORMS) {
       if (plat.x + plat.w < state.cameraX - 100 || plat.x > state.cameraX + CANVAS_WIDTH + 100) {
         continue;
       }
-      if (plat.type === 'bounce') {
-        ctx.fillStyle = '#10b981';
-        ctx.fillRect(plat.x, plat.y, plat.w, 12);
-        ctx.fillStyle = '#334155';
-        ctx.fillRect(plat.x, plat.y + 12, plat.w, plat.h - 12);
-        ctx.fillStyle = '#a7f3d0';
-        ctx.font = 'bold 12px system-ui, sans-serif';
-        ctx.fillText(t.bounceText, plat.x + 34, plat.y - 6);
-      } else {
-        ctx.fillStyle = '#334155';
-        ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
-        ctx.fillStyle = '#475569';
-        ctx.fillRect(plat.x, plat.y, plat.w, 8);
-      }
+      ledge(ctx, plat, 'grass');
+      if (plat.type === 'bounce') tagText(ctx, t.bounceText, plat.x + plat.w / 2, plat.y - 7);
     }
 
     // Plank and fishbowl cargo
@@ -370,13 +322,7 @@ export function mount(container, api) {
     ctx.translate((a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
     ctx.rotate(angle);
 
-    ctx.fillStyle = '#d97706';
-    ctx.beginPath();
-    ctx.roundRect(-95, -6, 190, 12, 5);
-    ctx.fill();
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    plank(ctx, 190);
 
     const tankX = cargo.u * 85;
     const tankY = -6 - cargo.hop;
@@ -385,35 +331,8 @@ export function mount(container, api) {
     ctx.rotate(-angle * 0.45);
 
     const sloshAngle = Math.sin(performance.now() * 0.015) * state.waterSlosh * 0.25;
-    ctx.save();
-    ctx.rotate(sloshAngle);
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
-    ctx.beginPath();
-    ctx.roundRect(-22, -22, 44, 22, [2, 2, 6, 6]);
-    ctx.fill();
+    aquarium(ctx, cargo, sloshAngle);
 
-    // Fish inside tank
-    ctx.fillStyle = '#fb923c';
-    ctx.beginPath();
-    ctx.ellipse(cargo.fishX * 0.5, -11, 7, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    const tailDir = cargo.fishVx >= 0 ? -1 : 1;
-    ctx.beginPath();
-    ctx.moveTo(cargo.fishX * 0.5 + tailDir * 6, -11);
-    ctx.lineTo(cargo.fishX * 0.5 + tailDir * 12, -15);
-    ctx.lineTo(cargo.fishX * 0.5 + tailDir * 12, -7);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-
-    // Glass frame
-    ctx.strokeStyle = cargo.hitCooldown > 0 ? '#f87171' : '#bae6fd';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.roundRect(-24, -32, 48, 32, 5);
-    ctx.stroke();
-
-    // Cracks on damage
     if (cargo.hp < 85) {
       ctx.strokeStyle = 'rgba(255,255,255,0.75)';
       ctx.lineWidth = 1.5;

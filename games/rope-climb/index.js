@@ -1,3 +1,4 @@
+import { adventurer, cable, pennant, landscape, ledge, tagText } from '../../src/ui/arcadeArt.js';
 import { LEVELS } from './levels.js';
 import {
   CANVAS_HEIGHT,
@@ -157,6 +158,7 @@ export function mount(container, api) {
   `;
 
   const canvas = container.querySelector('.rc-canvas');
+  const paintScene = landscape(import.meta.url);
   const ctx = canvas.getContext('2d');
   const levelBar = container.querySelector('.rc-level-bar');
   const sectorHud = container.querySelector('[data-role="rc-sector"]');
@@ -487,35 +489,17 @@ export function mount(container, api) {
       ctx.stroke();
     }
 
-    ctx.fillStyle = player.color;
-    ctx.beginPath();
-    ctx.arc(0, 0, player.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = player.anchored ? '#fbbf24' : player.accent;
-    ctx.lineWidth = player.anchored ? 3.5 : 2.5;
-    ctx.stroke();
+    adventurer(ctx, player, player === state.p2, 'climb');
 
-    // Eyes
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.arc(-5, -3, 2.6, 0, Math.PI * 2);
-    ctx.arc(5, -3, 2.6, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Pull cooldown indicator bar beneath tag
     if (player.pullCd > 0) {
       const frac = 1 - player.pullCd / 0.35;
       ctx.fillStyle = 'rgba(15, 23, 42, 0.7)';
-      ctx.fillRect(-12, -player.r - 4, 24, 3);
+      ctx.fillRect(-12, -player.r - 11, 24, 3);
       ctx.fillStyle = '#fde68a';
-      ctx.fillRect(-12, -player.r - 4, 24 * frac, 3);
+      ctx.fillRect(-12, -player.r - 11, 24 * frac, 3);
     }
 
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = 'bold 12px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(player.anchored ? `${tag} ${t.anchorTag}` : tag, 0, -player.r - 8);
-
+    tagText(ctx, player.anchored ? `${tag} ${t.anchorTag}` : tag, 0, -player.r - 16);
     ctx.restore();
   }
 
@@ -567,8 +551,7 @@ export function mount(container, api) {
     const secIdx = getCurrentSectorIndex(state);
     const currentSector = state.level.sectors[secIdx] ?? state.level.sectors[0];
 
-    ctx.fillStyle = currentSector.theme;
-    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    paintScene(ctx, state.cameraY, currentSector.theme, 0.38);
 
     // Animated wind streaks
     if (currentSector.windX !== 0) {
@@ -601,8 +584,7 @@ export function mount(container, api) {
 
       const mMark = Math.round(-ly * 0.1);
       if (mMark >= 0) {
-        ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
-        ctx.fillText(`${mMark} ${lang === 'ru' ? 'м' : 'm'}`, 32, ly - 4);
+        tagText(ctx, `${mMark} ${lang === 'ru' ? 'м' : 'm'}`, 48, ly - 4);
       }
     }
 
@@ -614,18 +596,7 @@ export function mount(container, api) {
     // Checkpoints
     for (const cp of state.checkpoints) {
       if (cp.y < state.cameraY - 80 || cp.y > state.cameraY + CANVAS_HEIGHT + 80) continue;
-      ctx.fillStyle = cp.reached ? '#2dd4bf' : '#64748b';
-      ctx.fillRect(cp.x - 3, cp.y - 38, 4, 38);
-      ctx.beginPath();
-      ctx.moveTo(cp.x + 1, cp.y - 38);
-      ctx.lineTo(cp.x + 28, cp.y - 28);
-      ctx.lineTo(cp.x + 1, cp.y - 18);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = cp.reached ? '#99f6e4' : '#94a3b8';
-      ctx.font = 'bold 11px system-ui, sans-serif';
-      ctx.fillText(lang === 'ru' ? cp.labelRu : cp.labelEn, cp.x + 32, cp.y - 24);
+      pennant(ctx, cp.x, cp.y, cp.reached, lang === 'ru' ? cp.labelRu : cp.labelEn);
     }
 
     // Collectible stars
@@ -673,29 +644,7 @@ export function mount(container, api) {
         ctx.translate((Math.random() - 0.5) * 5, (Math.random() - 0.5) * 3);
       }
 
-      let fill = '#475569';
-      let stroke = '#94a3b8';
-      if (pl.type === 'ice') {
-        fill = '#38bdf8';
-        stroke = '#bae6fd';
-      } else if (pl.type === 'bounce') {
-        fill = '#10b981';
-        stroke = '#a7f3d0';
-      } else if (pl.type === 'crumble') {
-        fill = '#a855f7';
-        stroke = '#e9d5ff';
-      } else if (pl.type === 'moving') {
-        fill = '#f59e0b';
-        stroke = '#fde68a';
-      }
-
-      ctx.fillStyle = fill;
-      ctx.beginPath();
-      ctx.roundRect(pl.x, pl.y, pl.w, pl.h, 6);
-      ctx.fill();
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+      ledge(ctx, pl, 'snow');
 
       if (pl.type === 'ice') {
         ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
@@ -724,15 +673,7 @@ export function mount(container, api) {
     const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
     const tension = Math.max(0, Math.min(1, (dist - 60) / (ROPE_MAX_LEN - 60)));
     const slack = Math.max(0, (ROPE_MAX_LEN - dist) * 0.22);
-    const midX = (p1.x + p2.x) * 0.5;
-    const midY = (p1.y + p2.y) * 0.5 + slack;
-
-    ctx.strokeStyle = tension > 0.85 ? '#fbbf24' : '#e2e8f0';
-    ctx.lineWidth = tension > 0.85 ? 4 : 3;
-    ctx.beginPath();
-    ctx.moveTo(p1.x, p1.y);
-    ctx.quadraticCurveTo(midX, midY, p2.x, p2.y);
-    ctx.stroke();
+    cable(ctx, p1, p2, slack, tension > 0.85 ? '#ff972e' : '#b46a32');
 
     drawClimber(p1, t.p1Short);
     drawClimber(p2, t.p2Short);

@@ -1,3 +1,4 @@
+import { nurse, stretcher } from './art.js';
 import { LEVELS, WORLD_H, WORLD_W } from './levels.js';
 import {
   PATIENT_TYPES,
@@ -244,8 +245,8 @@ export function mount(container, api) {
       </div>
       <div style="position:relative;border-radius:14px;overflow:hidden;border:2px solid rgba(255,255,255,0.14);box-shadow:0 24px 70px rgba(0,0,0,0.55);background:#0b1018;">
         <canvas data-role="canvas" width="${WORLD_W}" height="${WORLD_H}" style="display:block;width:100%;height:auto;aspect-ratio:16/9;"></canvas>
-        <div data-role="menu-overlay" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(5,9,16,0.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);z-index:5;">
-          <div style="width:100%;max-width:500px;background:#0e1624;border:1px solid rgba(255,255,255,0.16);border-radius:16px;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,0.65);display:flex;flex-direction:column;gap:14px;color:#e6eef8;">
+        <div data-role="menu-overlay" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;background:linear-gradient(#080d2255,#080d2288),url('${new URL('cover.webp', import.meta.url).href}') center/cover;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);z-index:5;">
+          <div style="width:100%;max-width:500px;max-height:100%;overflow:auto;background:#0e1624;border:1px solid rgba(255,255,255,0.16);border-radius:16px;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,0.65);display:flex;flex-direction:column;gap:14px;color:#e6eef8;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
               <div>
                 <h3 style="margin:0;font-size:22px;letter-spacing:0.3px;">${t('menuTitle')}</h3>
@@ -284,6 +285,8 @@ export function mount(container, api) {
   `;
 
   const canvas = container.querySelector('[data-role="canvas"]');
+  const vista = new Image();
+  vista.src = new URL('./vista.webp', import.meta.url).href;
   const ctx = canvas.getContext('2d');
   const shiftBar = container.querySelector('[data-role="shift-bar"]');
   const menuBtn = container.querySelector('[data-role="menu-btn"]');
@@ -648,21 +651,13 @@ export function mount(container, api) {
   function drawFloor() {
     ctx.fillStyle = '#0b111a';
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    if (vista.naturalWidth) {
+      ctx.save();
+      ctx.globalAlpha = 0.72;
+      ctx.drawImage(vista, 0, 0, WORLD_W, WORLD_H);
+      ctx.restore();
+    }
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.032)';
-    ctx.lineWidth = 1;
-    for (let x = 0; x < WORLD_W; x += 48) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, WORLD_H);
-      ctx.stroke();
-    }
-    for (let y = 0; y < WORLD_H; y += 48) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(WORLD_W, y);
-      ctx.stroke();
-    }
   }
 
   function drawHazards() {
@@ -833,6 +828,19 @@ export function mount(container, api) {
       ctx.strokeStyle = 'rgba(255,255,255,0.1)';
       ctx.lineWidth = 2;
       ctx.stroke();
+      ctx.clip();
+      ctx.fillStyle = '#90ddff66';
+      ctx.fillRect(wall.x+2, wall.y+1, wall.w-4, 3);
+      ctx.fillStyle = '#07163488';
+      ctx.fillRect(wall.x, wall.y+wall.h-6, wall.w, 6);
+      if (wall.kind === 'desk' || wall.kind === 'cabinet') {
+        for (let x = wall.x+8; x < wall.x+wall.w-19; x+=27) {
+          ctx.fillStyle = '#14263d';
+          ctx.fillRect(x,wall.y+9,20,10);
+          ctx.fillStyle = '#8bd4db';
+          ctx.fillRect(x+5,wall.y+11,10,3);
+        }
+      }
       ctx.restore();
     }
   }
@@ -873,29 +881,7 @@ export function mount(container, api) {
       ctx.ellipse(player.x, player.y + player.r * 0.45, player.r + 2, player.r * 0.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.beginPath();
-      ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
-      ctx.fillStyle = player.color;
-      ctx.fill();
-      ctx.lineWidth = player.sneak ? 2 : 3;
-      ctx.strokeStyle = player.sneak ? 'rgba(220,245,255,0.65)' : 'rgba(0,0,0,0.4)';
-      ctx.stroke();
-
-      // Flashlight barrel
-      ctx.beginPath();
-      ctx.moveTo(player.x, player.y);
-      ctx.lineTo(
-        player.x + Math.cos(player.facing) * (player.r + 10),
-        player.y + Math.sin(player.facing) * (player.r + 10)
-      );
-      ctx.strokeStyle = 'rgba(15,23,42,0.7)';
-      ctx.lineWidth = 5;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-
-      ctx.fillStyle = '#081018';
-      ctx.font = 'bold 12px system-ui';
-      ctx.fillText(player.name, player.x, player.y);
+      nurse(ctx, player);
 
       if (player.carrying !== null || player.assisting !== null) {
         ctx.beginPath();
@@ -954,45 +940,7 @@ export function mount(container, api) {
       const hue = patient.state === 'awake' ? 0 : Math.max(0, 135 - wakeRatio * 135);
       const bodyColor = `hsl(${hue}, 78%, ${patient.state === 'awake' ? 58 : 52}%)`;
 
-      ctx.beginPath();
-      ctx.ellipse(px, py, patient.r + 5, patient.r + 1, 0, 0, Math.PI * 2);
-      ctx.fillStyle = bodyColor;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = patient.assistedBy !== null ? '#93c5fd' : 'rgba(0,0,0,0.4)';
-      ctx.stroke();
-
-      // Blanket tint by archetype
-      ctx.beginPath();
-      ctx.ellipse(px, py + 2, patient.r + 1, patient.r - 3, 0, 0, Math.PI * 2);
-      ctx.fillStyle =
-        patient.type === 'heavy'
-          ? 'rgba(251,191,36,0.22)'
-          : patient.type === 'light'
-            ? 'rgba(125,211,252,0.24)'
-            : patient.type === 'wanderer'
-              ? 'rgba(192,132,252,0.24)'
-              : 'rgba(255,255,255,0.16)';
-      ctx.fill();
-
-      if (patient.state === 'awake') {
-        ctx.fillStyle = '#2b0505';
-        ctx.beginPath();
-        ctx.arc(px - 5, py - 3, 2.6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(px + 5, py - 3, 2.6, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.strokeStyle = 'rgba(0,0,0,0.55)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(px - 8, py - 3);
-        ctx.lineTo(px - 3, py - 3);
-        ctx.moveTo(px + 3, py - 3);
-        ctx.lineTo(px + 8, py - 3);
-        ctx.stroke();
-      }
+      stretcher(ctx, patient, px, py, bodyColor);
 
       if (patient.state === 'sleeping' && patient.carriedBy === null) {
         const bob = Math.sin(patient.anim * 2.2) * 3;
@@ -1030,7 +978,7 @@ export function mount(container, api) {
 
     lctx.clearRect(0, 0, WORLD_W, WORLD_H);
     lctx.globalCompositeOperation = 'source-over';
-    lctx.fillStyle = state.flickerDark ? 'rgba(1,3,7,0.95)' : 'rgba(2,5,10,0.86)';
+    lctx.fillStyle = state.flickerDark ? 'rgba(1,3,7,0.95)' : 'rgba(4,7,27,0.68)';
     lctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
     lctx.globalCompositeOperation = 'destination-out';
