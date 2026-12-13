@@ -13,7 +13,7 @@ export const MESSAGES = {
     fullscreenEnter: 'На весь экран',
     fullscreenExit: 'Выйти',
     controlsTitle: 'Управление',
-    bestScore: 'Рекорд пары',
+    bestScore: 'Рекорд',
     bestTime: 'Лучшее время',
     noRecord: 'Нет рекорда',
     gamesCount: 'Игр на полке',

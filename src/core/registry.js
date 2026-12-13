@@ -2,6 +2,28 @@ export const GENRES = ['coop', 'versus', 'turn'];
 
 export const GAMES = [
   {
+    id: 'drunk-crew',
+    mode: 'module',
+    entry: './games/drunk-crew/index.js',
+    genre: 'coop',
+    players: 3,
+    localOnly: true,
+    accent: '#52e5e9',
+    scoreMode: 'max',
+    scoreUnit: { ru: 'очк.', en: 'pts' },
+    format: { ru: '3 игрока · 1 экран', en: '3P local' },
+    title: { ru: 'Пьяный экипаж', en: 'Drunk Crew' },
+    play: { ru: 'Играть втроём', en: 'Play 3P' },
+    description: {
+      ru: 'Две минуты до прыжка. Пилот уходит от дронов, стрелок прикрывает корабль, инженер на ходу чинит системы.',
+      en: 'Two minutes to jump. Dodge drones, cover the ship and patch up failing systems together.'
+    },
+    controls: {
+      ru: 'Пилот · стики и триггеры или стрелки и Shift. Стрелок · правый стик и A/B или мышь и ЛКМ/ПКМ. Инженер · WASD, 1–4 к станции, держите E для ремонта и зарядки, пробел для аварийной починки. P пауза.',
+      en: 'Pilot · sticks and triggers or arrows and Shift. Gunner · right stick and A/B or mouse and left/right click. Engineer · WASD, 1–4 to station, hold E to repair and recharge, Space to patch. P pauses.'
+    }
+  },
+  {
     id: 'dont-drop',
     mode: 'module',
     entry: './games/dont-drop/index.js',

@@ -42,6 +42,7 @@ export function createAudioEngine(initialMuted = false) {
   }
 
   return {
+    ensureContext,
     isMuted: () => muted,
     setMuted(next) {
       muted = Boolean(next);
