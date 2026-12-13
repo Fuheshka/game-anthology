@@ -16,11 +16,13 @@
 
 ## Drunk Crew
 
-- One local WAV holds 11 edited cues from the SSD. The shared Web Audio context decodes it once per game mount, with simultaneous explosions coalesced. See [recording credits](games/drunk-crew/audio-credits.md).
-- The native `drunk-crew` game uses one local display. The registry's optional `localOnly` flag hides the two-player lobby and ignores incoming room codes. The optional localized `play` label lets the card specify three players.
-- A seeded 60 Hz simulation runs three 40-second waves. The pilot steers independently of the turret. The engineer can walk or navigate to a station with keys 1–4. Holding E repairs that station before cooling, charging, refueling or loading it.
-- Gamepad slots survive gaps in browser indices. Losing a controller or window focus pauses the run. The keyboard and mouse remain available in parallel. The game submits one score on loss or extraction.
-- Serve the repository root and open `#/game/drunk-crew` or `games/drunk-crew/?lang=ru`. Run `node --test tests/drunk-crew.test.js` for simulation and input checks.
+- Open `#/game/drunk-crew` or serve `games/drunk-crew/?lang=ru` from the repository root. The local-only game accepts one to three people. Left and right select a mode. Keys 1–3 toggle bots before launch. Traitor requires three people. Each reads a secret card while the others look away.
+- `space.js` uses the locally vendored Three.js r170 ES module (MIT, see `games/drunk-crew/vendor/THREE-LICENSE.txt`). An orthographic WebGL2 scene draws the ship, enemies, planet and debris in simulation coordinates. Canvas draws the tactical overlay and deck and provides the fallback when WebGL2 is unavailable. Unmount disposes pooled models and the graphics context.
+- `voyage.js` defines quick flight, five two-minute expedition sectors, endless, boss rush, chaos, traitor and seat rotation. The fixed 60 Hz simulation accepts the same commands from bots and players. Sector transitions carry upgrades and statistics forward and restore up to 40 hull points. The final result submits one score. The browser stores medals, paint and music preference locally.
+- The quick flight has bosses at 30 and 84 seconds. In boss rush, defeating a flagship early brings the next one within 3.5 seconds. During a beam warning, direct shots deal double damage. The pilot can pull pods with T or LB at a fuel cost. Damaged engines produce asymmetric thrust. The gunner uses middle click or X for flak. Powering room 4 unlocks charged shots with C or Y and missile salvos.
+- Engineer controls include WASD, 1–4 to navigate, E for service, Space for emergency repairs, G to carry a fuse from the reactor and Z/X/V to reconnect wiring. Q alternates equal power and 40/20/20/20 with 40 assigned to the active room. After rotation, mouse or gamepad controls replace WASD and E for engineering. Losing a pad or window focus pauses play.
+- One local WAV holds 20 edited cues from the SSD. See [recording credits](games/drunk-crew/audio-credits.md). M toggles synthesized backing music.
+- Run `node --test tests/drunk-crew*.test.js`. Automated crews completed seeds 1–12 in quick flight, rush, chaos and expedition using the first upgrade each time. This checks reachability. Physical pads and human difficulty still require a playtest.
 
 ## Ragdoll Knights
 

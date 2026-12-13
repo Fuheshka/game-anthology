@@ -121,6 +121,7 @@ export function makeSky(menu) {
     }
   }
   c.globalAlpha = 1;
+  if (menu==='stars') return canvas;
   if (menu) {
     planet(c);
     for (const args of [[1234,425,1.4,.32],[1138,453,.4,-.2],[676,114,.48,-.35],[646,145,.2,.6],[-22,401,1.35,.1],[42,445,.29,.1]]) rock(c,...args);

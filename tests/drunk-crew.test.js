@@ -230,3 +230,167 @@ test('sample bank covers game cues, respects mute and stops active sources', asy
   sounds.stop();
   assert.equal(stopped,2);
 });
+
+test('routing conserves 100 power and trades thrust for faster weapons', () => {
+  const s = quiet(), normal = quiet();
+  Object.assign(s.engineer, STATIONS[3]);
+  step(s, {route:true}, 1/60);
+  assert.deepEqual(s.power,[20,20,20,40]);
+  for (const run of [normal,s]) advance(run,.48,{fire:true,x:1});
+  assert.ok(s.shots.length > normal.shots.length);
+  assert.ok(s.ship.x < normal.ship.x);
+  step(s, {route:true},1/60);
+  assert.deepEqual(s.power,[25,25,25,25]);
+});
+
+test('crew walks through the corridor, puts out a fire and seals a breach', () => {
+  const s = quiet();
+  Object.assign(s.engineer, STATIONS[0]);
+  s.incidents[1]='fire';
+  s.health[1]=35;
+  step(s,{select:1},1/60);
+  advance(s,.4);
+  assert.ok(Math.abs(s.engineer.y)<10);
+  advance(s,3,{repair:true});
+  assert.equal(s.incidents[1],null);
+  assert.equal(s.health[1],100);
+  s.incidents[1]='breach';
+  s.health[1]=20;
+  advance(s,1);
+  assert.ok(s.hull<100);
+  advance(s,3,{repair:true});
+  assert.equal(s.incidents[1],null);
+  const hull=s.hull;
+  advance(s,1);
+  assert.equal(s.hull,hull);
+});
+
+test('a marked asteroid hits a stationary ship but a pilot can evade it', () => {
+  const s=quiet(), moving=quiet();
+  for (const run of [s,moving]) {
+    run.rocks.push({x:run.ship.x,y:run.ship.y,delay:1});
+    advance(run,1.1,run===s?{}:{x:1});
+  }
+  assert.ok(s.shield<60);
+  assert.equal(moving.shield,60);
+  assert.equal(moving.rocks.length,0);
+});
+
+test('a gravity well pulls a drifting ship and releases it when it expires', () => {
+  const s=quiet(), start=s.ship.x;
+  s.well={x:start+90,y:s.ship.y,life:.8};
+  advance(s,1);
+  assert.ok(s.ship.x>start+12);
+  assert.equal(s.well,null);
+});
+
+test('bosses block extraction until destroyed and cannot be removed by ramming', () => {
+  const s=createRun(111);
+  s.time=31;
+  step(s,{},1/60);
+  const boss=s.enemies.find(e=>e.boss);
+  assert.ok(boss);
+  Object.assign(s.ship,{x:boss.x,y:boss.y});
+  step(s,{},1/60);
+  assert.ok(boss.hp>0);
+  s.time=119.95;
+  advance(s,.1);
+  assert.equal(s.result,'lost');
+  assert.ok(s.blocked);
+});
+
+test('continuous shield servicing cannot erase damage immediately after a hit', () => {
+  const s=quiet();
+  Object.assign(s.engineer,STATIONS[1]);
+  s.shield=10;
+  s.hitDelay=.5;
+  advance(s,.35,{repair:true});
+  assert.equal(s.shield,10);
+});
+
+test('repair controls never activate from the central corridor', () => {
+  const s=quiet();
+  s.engineer={x:83,y:6};
+  s.health[3]=10;
+  step(s,{repair:true,route:true},1/60);
+  assert.equal(nearby(s),-1);
+  assert.equal(s.health[3],10);
+  assert.equal(s.power[3],25);
+});
+
+test('the pilot can collect a time-limited repair pod once', () => {
+  const s=quiet();
+  s.hull=50;
+  s.missiles=0;
+  s.pods.push({...s.ship,life:8},{x:80,y:80,life:.02});
+  advance(s,.2);
+  assert.equal(s.hull,65);
+  assert.equal(s.missiles,1);
+  assert.equal(s.pods.length,0);
+});
+
+test('pad assist captures nearby aim angles but ignores targets behind the turret', () => {
+  const s=quiet();
+  s.enemies.push({x:s.ship.x+180,y:s.ship.y,hp:2,kind:'drone'});
+  step(s,{aim:.09,assist:true},1/60);
+  assert.equal(s.ship.aim,0);
+  step(s,{aim:Math.PI,assist:true},1/60);
+  assert.equal(s.ship.aim,Math.PI);
+});
+
+test('every new encounter cue references real audio', async()=>{
+  const {cues}=await import('../games/drunk-crew/sounds.js');
+  const {readFile}=await import('node:fs/promises');
+  const bank=await readFile(new URL('../games/drunk-crew/crew.wav',import.meta.url));
+  for(const key of ['boss','collapse','beam','impact','warning','vortex','route','seal','supply']) {
+    const [t,d]=cues[key];
+    const audio=bank.subarray(44+Math.round(t*48000),44+Math.round((t+d)*48000));
+    assert.equal(audio.length,Math.round(d*48000));
+    assert.ok(audio.some(byte=>byte));
+  }
+});
+
+test('a leech holds distance to drain fuel and a rammer commits to the marked line', () => {
+  const s=quiet();
+  const leech={x:s.ship.x+74,y:s.ship.y,kind:'leech',hp:2,fire:1};
+  s.enemies.push(leech);
+  advance(s,.75);
+  assert.ok(s.enemies.includes(leech));
+  assert.ok(s.fuel<95 && s.shield<55);
+  s.enemies=[{x:s.ship.x-200,y:s.ship.y,kind:'rammer',angle:0,hp:3,fire:.35}];
+  advance(s,.8,{y:1});
+  assert.equal(s.hull,100);
+  assert.ok(s.enemies[0].x>s.ship.x && s.enemies[0].y<s.ship.y-60);
+});
+
+test('both bosses can be cleared to unlock the timed jump', () => {
+  const s=createRun(22);
+  s.fault=Infinity;
+  for (const [time,kind] of [[31,'warden'],[85,'kraken']]) {
+    s.time=time;
+    step(s,{},1/60);
+    const boss=s.enemies.find(e=>e.boss);
+    assert.equal(boss.kind,kind);
+    boss.hp=1;
+    s.shots.push({kind:'bolt',x:boss.x-10,y:boss.y,speed:700,angle:0});
+    step(s,{},1/60);
+    assert.ok(!s.enemies.includes(boss));
+  }
+  assert.equal(s.bosses,2);
+  s.time=119.97;
+  advance(s,.1);
+  assert.equal(s.result,'won');
+});
+
+test('a surviving Warden and a new Kraken occupy different anchor points', () => {
+  const s=createRun(2613786);
+  s.time=31;
+  step(s,{},1/60);
+  s.time=85;
+  step(s,{},1/60);
+  const bosses=s.enemies.filter(e=>e.boss);
+  assert.equal(bosses.length,2);
+  const [a,b]=bosses;
+  assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>220);
+  assert.ok(Math.hypot(s.ship.x-b.x,s.ship.y-b.y)>230);
+});

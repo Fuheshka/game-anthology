@@ -6,6 +6,11 @@ export function assignPads(previous, pads) {
   return slots.map(id => id ?? available.shift() ?? null);
 }
 
+export function seatPads(slots,bots) {
+  if(bots[0] && !bots[1] && slots[1]==null) return [null,slots[0]];
+  return slots;
+}
+
 function stick(pad, axis) {
   const x = pad?.axes[axis] || 0, y = pad?.axes[axis + 1] || 0;
   const length = Math.hypot(x, y);
@@ -29,4 +34,16 @@ export function readPads(pilot, gunner) {
     missile: down(gunner, 1) || down(gunner, 6),
     start: down(pilot, 9) || down(gunner, 9)
   };
+}
+
+export function menuInput(mode, slots, pressed) {
+  const seat=slots.findIndex(id=>id!=null);
+  if(seat<0) return;
+  if(mode==='menu') {
+    if(pressed(seat,14)) return 'prev';
+    if(pressed(seat,15)) return 'next';
+    if(pressed(seat,0)) return 'launch';
+  } else if(mode==='upgrade') {
+    for(let i=0;i<3;i++) if(pressed(seat,i)) return 'pick'+i;
+  }
 }

@@ -1,6 +1,6 @@
 # Drunk Crew audio
 
-The 11 cues in `crew.wav` use 12 recordings from the local AudioSkills library on Storage. The library lists these Freesound recordings as CC0-1.0. The [FSD50K dataset](https://zenodo.org/records/4060432) was compiled by Fonseca et al. (CC BY 4.0).
+The 20 cues in `crew.wav` use 12 recordings from the local AudioSkills library on Storage. The library lists these Freesound recordings as CC0-1.0. The [FSD50K dataset](https://zenodo.org/records/4060432) was compiled by Fonseca et al. (CC BY 4.0).
 
 The edits include trimming, pitch sweeps, layering, fades and level adjustment. The mono WAV uses 24 kHz, signed 16-bit PCM. See `sounds.js` for clip offsets and durations.
 

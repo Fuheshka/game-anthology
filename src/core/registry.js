@@ -53,16 +53,16 @@ export const GAMES = [
     accent: '#52e5e9',
     scoreMode: 'max',
     scoreUnit: { ru: 'очк.', en: 'pts' },
-    format: { ru: '3 игрока · 1 экран', en: '3P local' },
+    format: { ru: '1–3 игрока · 1 экран', en: '1–3P local' },
     title: { ru: 'Пьяный экипаж', en: 'Drunk Crew' },
-    play: { ru: 'Играть втроём', en: 'Play 3P' },
+    play: { ru: 'Собрать экипаж', en: 'Pick crew' },
     description: {
-      ru: 'Две минуты до прыжка. Пилот уходит от дронов, стрелок прикрывает корабль, инженер на ходу чинит системы.',
-      en: 'Two minutes to jump. Dodge drones, cover the ship and patch up failing systems together.'
+      ru: 'Делите один корабль с друзьями или ботами. Семь режимов от двухминутного боя до экспедиции с улучшениями.',
+      en: 'Share a ship with friends or bots. Choose among seven modes, from a two-minute battle to a five-sector expedition with upgrades.'
     },
     controls: {
-      ru: 'Пилот · стики и триггеры или стрелки и Shift. Стрелок · правый стик и A/B или мышь и ЛКМ/ПКМ. Инженер · WASD, 1–4 к станции, держите E для ремонта и зарядки, пробел для аварийной починки. P пауза.',
-      en: 'Pilot · sticks and triggers or arrows and Shift. Gunner · right stick and A/B or mouse and left/right click. Engineer · WASD, 1–4 to station, hold E to repair and recharge, Space to patch. P pauses.'
+      ru: 'Пилот · стики и триггеры или стрелки и Shift. Стрелок · правый стик и A/B или мышь и ЛКМ/ПКМ. Инженер · WASD, 1–4 к станции, держите E для ремонта и зарядки, Q для перераспределения энергии, пробел для аварийной починки. P пауза.',
+      en: 'Pilot · sticks and triggers or arrows and Shift. Gunner · right stick and A/B or mouse and left/right click. Engineer · WASD, 1–4 to station, hold E to repair and recharge, Q to divert power, Space to patch. P pauses.'
     }
   },
   {
