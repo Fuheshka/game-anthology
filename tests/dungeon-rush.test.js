@@ -110,6 +110,9 @@ test('a coordinated team can reach and kill the boss without state overrides', (
   assert.ok(boss);
   assert.equal(g.room, ROOMS);
   assert.equal(g.phase, 'won');
+  assert.equal(g.splits.length, ROOMS);
+  assert.equal(g.splits.at(-1),g.time);
+  assert.ok(g.splits.every((time,i)=>time>(g.splits[i-1] || 0)));
 });
 
 test('a blocked corner stops vertical movement without teleporting the hero sideways', () => {
@@ -145,4 +148,74 @@ test('revival has one distinct sound cue while group healing shares one cue', ()
   assert.equal(g.events.filter(e => e.kind === 'revive').length,1);
   step(g,[{},{},{skill:true}]);
   assert.equal(g.events.filter(e => e.kind === 'heal').length,3);
+});
+
+test('the optional relic costs ten coins once, and every hall shows a different one', () => {
+  const g=createRun(2);
+  const seen=new Set();
+  for(let room=1;room<ROOMS;room++) {
+    g.enemies=[];
+    step(g,[]);
+    Object.assign(g.heroes[0],g.chest);
+    step(g,[{use:true}]);
+    assert.ok(g.relic);
+    seen.add(g.relic);
+    g.coins=room===1?9:10;
+    choose(g,0,true);
+    assert.equal(g.coins,room===1?9:0);
+    assert.equal(g.relics.length,room-1);
+    choose(g,0,true);
+    assert.equal(g.relics.length,room-1);
+  }
+  assert.equal(seen.size,4);
+});
+
+test('three distinct attackers trigger a single resonance burst', () => {
+  const g=createRun(3,Array(3).fill('warrior'));
+  const e=g.enemies[0];
+  g.enemies=[e];
+  Object.assign(e,{x:240,y:180,hp:500,max:500});
+  g.heroes.forEach(h=>Object.assign(h,{x:240,y:200}));
+  g.relics=['resonance'];
+  step(g,g.heroes.map(()=>({attack:true})));
+  assert.equal(e.hp,500-3*26-60);
+  assert.equal(g.events.filter(e=>e.kind==='resonance').length,1);
+});
+
+test('dash pulse, thorns, and a party ward change combat independently', () => {
+  const g=createRun(8);
+  const h=g.heroes[0], e=g.enemies[0];
+  g.enemies=[e];
+  Object.assign(e,{x:h.x,y:h.y-6,hp:500,max:500});
+  g.relics=['pulse','thorns','ward'];
+  step(g,[{dash:true}]);
+  assert.equal(e.hp,460);
+  h.dodge=0;
+  step(g,[]);
+  assert.equal(e.hp,440);
+  step(g,[{skill:true}]);
+  assert.ok(g.heroes.every(a=>a.guard>0));
+  assert.equal(h.guard,3);
+});
+
+test('thieves dodge while casting haste and bots avoid overlapping buffs', () => {
+  const g=createRun(8,['thief','thief','thief']);
+  step(g,g.heroes.map(h=>botInput(g,h)));
+  assert.equal(g.heroes.filter(h=>h.cool>0).length,1);
+  assert.ok(g.heroes[0].guard>0);
+});
+
+test('resonance uses the latest hit from each hero in a rolling window', () => {
+  const g=createRun(3,Array(3).fill('warrior'));
+  const e=g.enemies[0];
+  g.enemies=[e];
+  Object.assign(e,{x:240,y:180,hp:500,max:500,speed:0});
+  g.heroes.forEach(h=>Object.assign(h,{x:240,y:200}));
+  g.relics=['resonance'];
+  step(g,[{attack:true}]);
+  advance(g,60);
+  step(g,[{attack:true},{attack:true}]);
+  advance(g,35);
+  step(g,[{},{},{attack:true}]);
+  assert.equal(e.hp,500-4*26-60);
 });

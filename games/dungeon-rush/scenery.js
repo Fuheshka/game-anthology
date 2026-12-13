@@ -134,7 +134,7 @@ function dungeon(c,g) {
   const rand=dice(g.seed);
   box(c,0,0,480,270,'#0d1120');
   const faces = [['#24344a','#26394d','#29384a'],['#352b48','#332943','#2f2943'],
-    ['#213f45','#1c373e','#223944'],['#3f303e','#392c3e','#382c39'],['#312439','#332639','#36283d']][g.room-1];
+    ['#213f45','#1c373e','#223944'],['#3f303e','#392c3e','#382c39'],['#312439','#332639','#36283d']][g.map?[2,3,4][g.act]:g.room-1];
   for(let y=52;y<249;y+=16) for(let x=16;x<464;x+=16) {
     box(c,x,y,16,16,'#131e3080');
     box(c,x,y,15,15,faces[Math.floor(rand()*3)]);
@@ -171,6 +171,25 @@ function dungeon(c,g) {
     brick(c,x+8,29,24,27,'#353d5c','#586280');
     brick(c,x+8,243,24,14);
   }
+  if (g.map) {
+    for (let i=0;i<60;i++) {
+      const x=Math.floor(rand()*466),y=rand()<.5 ? 52 : 247;
+      if (g.act===0) {
+        const length=6+rand()*19;
+        box(c,x,y===52?y:y-length,1,length,'#165549');
+        for(let j=0;j<length;j+=4) box(c,x-2+rand()*3,y===52?y+j:y-j,3,3,j%8?'#318360':'#1e634e');
+      } else if(g.act===1){
+        glow(c,x,y,16,'#fc480944');
+        box(c,x,y,6,2,'#ef6028');
+        box(c,x+2,y+2,3,1,'#ffbf55');
+      } else {
+        const h=rand()*11;
+        box(c,x,y-h,4,h,'#7952ad');
+        box(c,x,y-h,1,h,'#ceb1ff');
+        glow(c,x,y,9,'#bb71ff57');
+      }
+    }
+  }
   gradient(c,53,20,'#07091689','#07091600');
   gradient(c,227,23,'#07091600','#07091677');
 }
@@ -188,6 +207,10 @@ export function scenery() {
     }
     c.drawImage(buffer,0,0);
     if (g) {
+      if (g.map) for(let i=0;i<34;i++) {
+        const y=244-(time*(6+i%7)+i*31)%184;
+        box(c,25+(i*67)%430+Math.sin(time+i)*5,y,1,1,['#8cfa99','#ff9a4c','#d4a2ff'][g.act]);
+      }
       for(let x=20;x<480;x+=96) {
         torch(c,x,48,time);
         torch(c,x,255,time);

@@ -10,6 +10,39 @@ const palette = {
 };
 export const colors = ['#ff825e','#86c6ff','#64efba'];
 const maps = {
+  brood:[
+    '....##..##....','...#gg##Gg#...','..#ggGggggG#..','.#ggwggGGgGm#.',
+    '.#gGGGgGGgGm#.','#gG###GG###Gm#','#gG#y#GG#y#Gm#','#gGGGgGGGggmm#',
+    '.#GmGGggGmmG#.','..#mmGmmGmm#..','.#Gm######mG#.','.#G#......#G#.'
+  ],
+  wisp:[
+    '.......c.....','..c...cc.....','..cc.ccC..c..','..CccWccccc..',
+    '.cCWcccWcCC..','.cCc####cCu..','.cC#Y##Y#Cu..','..u######uu..',
+    '...uCCCCuu...','....uuuu.....','....c..C.....'
+  ],
+  brute:[
+    '...#..#####..#...','..#w##SSsSS##w#..','..#swSddSddSws#..','...#sSssssssS#...',
+    '..##SS#r##r#SS##.','.#SS#dd####dd#SS#','#ssSS#swssws#SSss#','#SSdd#BooooB#ddSS#',
+    '#ddSS#bbYYbb#SSdd#','.#SS##BboobB##SS#.','.#dd#SSddddSS#dd#.','..##SSSS##SSSS##..',
+    '...#ddd#..#ddd#...','...#####..#####...'
+  ],
+  queen:[
+    '.........#.....#.........','...#...##g#####g##...#...','..#G#.#GgGGGGGGGgG#.#G#..',
+    '..#mg#GgggwgggggGmG#gm#..','..#mGggwggggGGGGGGGGGm#..','...#ggggggGGGGGGGmmmm#...',
+    '.##GggGGGGGggggGGGGGmG##.','#gg#GGG###GGGGG###GGG#gg#','#GmG#G#YyY#GGG#YyY#G#GmG#',
+    '#m#Gm#G###G###G###G#mG#m#','.#G#G#GgG##YYY##GgG#G#G#.','#Gm#GG#GGG#####GGG#GG#mG#',
+    '#m#.##m#mmgGGGgmm#m##.#m#','##.#G#G#ww#####ww#G#G#.##','..#gm#.##w#...#w##.#mg#..',
+    '..#m#..#G##...##G#..#m#..','..##..#gm#.....#mg#..##..','......###.......###......'
+  ],
+  golem:[
+    '....o.....yy....o....','...#o#..#oyyo#.#o#...','..#Syo##SSooSS#oyS#..',
+    '..#sSSdsssssssSdSs#..','...#SSSSSSSSSSSSS#...','..##Sd#########dS##..',
+    '.#ss#d#yyo#oyy#d#ss#.','#sSSS#d#######d#SSSs#','#SSdSd#ddddddd#dSdSS#',
+    '#Sood#SSSoooSSS#dooS#','#dyo#dSSoyYyoSSd#oyd#','#SSd#SdoYWWWYodS#dSS#',
+    '#sdS#SdoYWYWYodS#Sds#','#SSS#dSSoyYyoSSd#SSS#','#ddS##SSSoooSSS##Sdd#',
+    '.###.#dSSSSSSSd#.###.','....#SSdd###ddSS#....','....#doyd#.#dyod#....',
+    '...#SSSSS#.#SSSSS#...','...#######.#######...'
+  ],
   warrior: [
     '..........######.....',
     '........##pprrrr#....',

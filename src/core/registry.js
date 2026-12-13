@@ -35,12 +35,12 @@ export const GAMES = [
     title: { ru: 'Подземелье на скорость', en: 'Dungeon Rush' },
     play: { ru: 'Собрать отряд', en: 'Pick heroes' },
     description: {
-      ru: 'Выберите троих героев, соберите добычу и победите короля склепа за лучшее время. На воскрешение друга уйдёт 6 монет.',
-      en: 'Pick three heroes, loot the dungeon and beat the Crypt King against the clock. Reviving a friend costs 6 coins.'
+      ru: 'Проведите отряд через три главы. Выбирайте маршрут и таланты, торгуйте и победите трёх боссов. Для короткого забега есть спринт.',
+      en: 'Lead three heroes through a branching dungeon. Trade, learn talents and beat three bosses, or race through a five-room sprint.'
     },
     controls: {
-      ru: 'WASD / стик · J / X атака · K / Y навык · L / A сундук или воскрешение · Пробел / B рывок · P / Start пауза. Нажмите кнопку на геймпаде, чтобы заменить бота.',
-      en: 'WASD / stick · J / X attack · K / Y skill · L / A chest or revive · Space / B dash · P / Start pause. Press a gamepad button to take over a bot.'
+      ru: 'Q / X режим · WASD / стик · J / X атака · K / Y навык · L / A сундук или воскрешение · Пробел / B рывок · P / Start пауза. Нажмите кнопку на геймпаде, чтобы заменить бота.',
+      en: 'Q / X mode · WASD / stick · J / X attack · K / Y skill · L / A chest or revive · Space / B dash · P / Start pause. Press a gamepad button to take over a bot.'
     }
   },
   {
