@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Тряпичные рыцари</title>
+  <link rel="icon" href="data:,">
+  <style>body { margin: 0; background: #379ceb }</style>
+</head>
+<body>
+  <main></main>
+  <script type="module">
+    import { mount } from './index.js';
+    import { createAudioEngine } from '../../src/core/audio.js';
+    mount(document.querySelector('main'), { lang: 'ru', audio: createAudioEngine() });
+  </script>
+</body>
+</html>
